@@ -18,6 +18,8 @@ Fork or clone this repo to make it yours, then run the `setup-home-repo` skill i
 | `.agents/skills/` | Skills shared across repos, one folder per skill, each with a `SKILL.md`. |
 | `.claude/skills` | Symlink to `.agents/skills` for harnesses that load from `.claude`. |
 | `docs/` | Shared docs: coding standards, glossary, system-wide decisions. |
+| `memory/` | Shared memory: durable learnings that are safe to publish, indexed in `memory/MEMORY.md`. Maintained by the `remember` skill. |
+| `memory/local/` | Personal memory, gitignored: anything about you or your machine. |
 
 ## What belongs here
 
@@ -42,4 +44,8 @@ If the repo is at the pointer's path, the agent works there; otherwise it clones
 
 ## Setup
 
-Start an agent session in your fork and run the `setup-home-repo` skill. It inventories the repos, shared material and MCP servers on the machine, suggests MCP servers worth adding, asks for decisions in rounds, and changes nothing until the plan is approved. It then installs the servers you chose, walking you through any sign-in or token step it cannot do itself.
+Start an agent session in your fork and run the `setup-home-repo` skill. It inventories the repos, shared material, memory and MCP servers on the machine, suggests MCP servers worth adding, asks for decisions in rounds, and changes nothing until the plan is approved. It then seeds memory from what your harnesses already hold and installs the servers you chose, walking you through any sign-in or token step it cannot do itself.
+
+## Memory
+
+Agents read the memory indexes at the start of each session and use the `remember` skill to add, update or remove entries. Memory is split by who may see it: `memory/` is committed and published with the repo, `memory/local/` never leaves the machine. If your fork is public, treat `memory/` as public.

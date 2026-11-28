@@ -1,6 +1,6 @@
 ---
 name: setup-home-repo
-description: Use to set up or refresh a Home Repo: inventory local repos, skills, agent docs and MCP servers, agree a plan, then write AGENTS.md pointers, move shared material in and install the chosen MCP servers.
+description: Use to set up or refresh a Home Repo: inventory local repos, skills, agent docs, memory and MCP servers, agree a plan, then write AGENTS.md pointers, move shared material in, seed memory and install the chosen MCP servers.
 ---
 
 # Set up a Home Repo
@@ -13,7 +13,7 @@ Run it inside the Home Repo itself — the repo this skill lives in. The Home Re
 
 - Look up every fact yourself (filesystem, `git`, and the forge CLI matching each remote: `gh` for GitHub, `glab` for GitLab), using subagents for wide searches. Bring the user only decisions.
 - Put decisions to the user in rounds. Number each question, give your recommended answer, and word it so "yes" accepts it. A question that depends on one still open waits for a later round.
-- Until the plan is approved in Step 4, only read.
+- Until the plan is approved in Step 5, only read.
 - Secrets stay where they are: leave `.env` and other secret files unread. When a config file holds a credential, record that one is present, never its value.
 
 ## Step 1: Inventory the repos
@@ -42,7 +42,33 @@ Sort each item into exactly one bucket:
 
 Done when every item sits in exactly one bucket.
 
-## Step 3: Choose MCP servers
+## Step 3: Set up memory
+
+The Home Repo keeps memory as Markdown files, maintained by the `remember` skill:
+
+- `memory/` is tracked: knowledge that is true for anyone using this Home Repo and fine to publish at the repo's visibility.
+- `memory/local/` is gitignored: anything about the person or the machine, and anything not for publishing.
+- Each folder has a `MEMORY.md` index with one line per memory file.
+
+Look up whether the Home Repo's remote is public or private. Then find the memory the harnesses in use already keep on this machine: per-project and user-level memory stores, and "remember this" style notes accumulated in user-level `AGENTS.md` or `CLAUDE.md` files. Confirm the locations from each harness's docs rather than guessing.
+
+Sort each memory into exactly one bucket:
+
+- **shared**: true across repos and fine to publish at the Home Repo's visibility; goes to `memory/`
+- **personal**: about the person or the machine, or not for publishing; goes to `memory/local/`
+- **repo-specific**: about one repo; belongs in that repo's own `AGENTS.md` or docs
+- **stale**: wrong, superseded or about finished work; dropped
+
+Anything that looks like a credential is never copied, whatever its bucket. If the remote is public, put a memory in **shared** only when it is plainly safe to publish; otherwise treat it as **personal**.
+
+Ask:
+
+1. Whether to seed the Home Repo from the memories found (recommend yes for shared and personal; list the repo-specific and stale ones you would leave out).
+2. Whether any memory you marked personal should be shared, or the reverse. Say whether the remote is public when you ask.
+
+Done when every memory found sits in exactly one bucket and both questions are answered.
+
+## Step 4: Choose MCP servers
 
 ### Inventory what is configured
 
@@ -76,7 +102,7 @@ Show a table: server, what it gives the agent, the evidence for it, whether it i
 
 Done when every candidate is marked install or skip, every install has a scope, and the credential source is settled.
 
-## Step 4: Agree the plan
+## Step 5: Agree the plan
 
 Show a table of every item, where it is now, and its destination:
 
@@ -85,6 +111,7 @@ Show a table of every item, where it is now, and its destination:
   - docs go to `docs/`
 - repo-specific: stays in its repo
 - installed: stays installed
+- memory: `memory/`, `memory/local/`, left where it is, or dropped
 
 Under it, show the Home Repo's `AGENTS.md`: a short intro, then an "Other Repos" section with one pointer per repo:
 
@@ -94,24 +121,33 @@ Under it, show the Home Repo's `AGENTS.md`: a short intro, then an "Other Repos"
 
 Add a hint where a repo needs one, such as "read its AGENTS.md first". Past about 20 repos, group the pointers into one file per area under `repos/` and point at those files instead.
 
+The `AGENTS.md` also carries a "Memory" section:
+
+```md
+## Memory
+
+Read `memory/MEMORY.md` at the start of every session, and `memory/local/MEMORY.md` if it exists. Open a memory file when its index line is relevant to the task. Use the `remember` skill to add, update or remove memory.
+```
+
 Under that, show the MCP servers to install: for each, its scope, the config file it will be written to, how it authenticates, and which steps the user must do themselves.
 
 Settle open items in further rounds. Done when the user approves the table, the `AGENTS.md` and the MCP list.
 
-## Step 5: Apply the plan
+## Step 6: Apply the plan
 
 1. Write `AGENTS.md` in the Home Repo. Apply the decision from question 4 of Step 1: symlink `CLAUDE.md` to `AGENTS.md`, write `CLAUDE.md` as a one-line pointer to it, or write nothing extra if the harness loads `AGENTS.md` itself.
 2. Copy each shared item in, keeping skill folders whole.
 3. In each child repo, on a new local branch, remove the copies that moved. Repo-specific material stays.
-4. Install each approved MCP server, one at a time:
+4. Seed memory following the `remember` skill's format: one file per memory, plus its line in the `MEMORY.md` index of the same folder. Check that `memory/local/` is gitignored before writing to it. Leave the harnesses' own memory stores as they are.
+5. Install each approved MCP server, one at a time:
    - Use the harness's own mechanism: its CLI command where it has one, otherwise its config file.
-   - Keep credentials out of tracked files. Prefer OAuth. For a token, use the credential source chosen in Step 3:
+   - Keep credentials out of tracked files. Prefer OAuth. For a token, use the credential source chosen in Step 4:
      - Secrets manager: the config holds a reference to the secret, never its value, and the secret is resolved when the server starts. Use the manager's own way of doing that (for example launching the server through its run command, or a secret reference in an environment variable). The user stores the token in the manager themselves; never ask them to paste it into the session.
      - Environment variable: reference it by name and tell the user where to set it.
      - If the harness or the server cannot resolve a reference at start-up, fall back to an environment variable the user fills from their manager, and say so.
      - If a server's config cannot avoid an inline secret, configure it at user level instead and say why.
    - Steps only the user can do (signing in through a browser, creating a token, approving an app in an admin console): walk them through one step at a time. Give the exact URL or command, say what to choose, wait for them to confirm, then carry on.
    - Verify it: the server connects and lists its tools. If the harness only loads new servers in a new session, say so and tell the user how to check.
-5. Commit in the Home Repo. Pushing is the user's call.
+6. Commit in the Home Repo. Pushing is the user's call.
 
 Done when every row of the table is applied. Report each row's outcome, the branches created in each repo, each MCP server's state (verified, waiting on the user, or skipped), and anything skipped, with the reason.

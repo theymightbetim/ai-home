@@ -48,6 +48,8 @@ Done when every item sits in exactly one bucket.
 
 Find where each harness in use keeps its MCP configuration, at user level and in each chosen repo. Confirm the locations from the harness's own docs or CLI rather than guessing; common examples are `.mcp.json`, `~/.claude.json`, `.cursor/mcp.json`, `.vscode/mcp.json` and `~/.codex/config.toml`. For each configured server, record its name, where it is configured, its scope (user or repo) and whether it currently connects.
 
+Also check for a secrets manager that could supply MCP credentials: a password manager CLI (such as 1Password's `op`, Bitwarden's `bw`, `pass` or `gopass`), the OS keychain, or a team secrets service. Record which are installed, whether each is signed in, and whether any existing MCP config already resolves a secret through one. Check presence and sign-in state only; do not list or read vault contents.
+
 ### Suggest servers
 
 Suggest a server only where the inventory shows evidence the user would use it:
@@ -70,8 +72,9 @@ Show a table: server, what it gives the agent, the evidence for it, whether it i
 
 1. Which servers to install (recommend the ones with the strongest evidence, and name the ones you would skip).
 2. Where each one is configured: in the Home Repo's project-level MCP config, so it is versioned and travels with the repo, or at user level. Recommend the Home Repo for servers used across repos, and user level for anything personal to this machine.
+3. Where token-based servers get their credentials. Recommend a secrets manager found in the inventory, signed in or not; if none is installed, recommend plain environment variables and mention that a password manager CLI is the upgrade. Skip this question when every chosen server signs in with OAuth.
 
-Done when every candidate is marked install or skip, and every install has a scope.
+Done when every candidate is marked install or skip, every install has a scope, and the credential source is settled.
 
 ## Step 4: Agree the plan
 
@@ -102,7 +105,11 @@ Settle open items in further rounds. Done when the user approves the table, the 
 3. In each child repo, on a new local branch, remove the copies that moved. Repo-specific material stays.
 4. Install each approved MCP server, one at a time:
    - Use the harness's own mechanism: its CLI command where it has one, otherwise its config file.
-   - Keep credentials out of tracked files. Prefer OAuth; otherwise reference an environment variable by name and tell the user where to set it. If a server's config cannot avoid an inline secret, configure it at user level instead and say why.
+   - Keep credentials out of tracked files. Prefer OAuth. For a token, use the credential source chosen in Step 3:
+     - Secrets manager: the config holds a reference to the secret, never its value, and the secret is resolved when the server starts. Use the manager's own way of doing that (for example launching the server through its run command, or a secret reference in an environment variable). The user stores the token in the manager themselves; never ask them to paste it into the session.
+     - Environment variable: reference it by name and tell the user where to set it.
+     - If the harness or the server cannot resolve a reference at start-up, fall back to an environment variable the user fills from their manager, and say so.
+     - If a server's config cannot avoid an inline secret, configure it at user level instead and say why.
    - Steps only the user can do (signing in through a browser, creating a token, approving an app in an admin console): walk them through one step at a time. Give the exact URL or command, say what to choose, wait for them to confirm, then carry on.
    - Verify it: the server connects and lists its tools. If the harness only loads new servers in a new session, say so and tell the user how to check.
 5. Commit in the Home Repo. Pushing is the user's call.

@@ -49,3 +49,23 @@ Start an agent session in your fork and run the `setup-home-repo` skill. It inve
 ## Memory
 
 Agents read the memory indexes at the start of each session and use the `remember` skill to add, update or remove entries. Memory is split by who may see it: `memory/` is committed and published with the repo, `memory/local/` never leaves the machine. If your fork is public, treat `memory/` as public.
+
+## The workflow
+
+The skills in `.agents/skills/` form one pipeline. Run stages by name (`/grill-with-docs`, `/to-spec`, …) or let the agent reach for them:
+
+| Stage | Skill | What it does |
+| --- | --- | --- |
+| Sharpen | `grill-with-docs`, `grilling` | Relentless interview that sharpens the plan; `grill-with-docs` also builds the project's glossary and ADRs via `domain-modeling` |
+| Specify | `to-spec` | Turns the conversation into a spec on the repo's tracker |
+| Break down | `to-tickets` | Tracer-bullet tickets with blocking edges, published to the tracker |
+| Build | `implement`, `implement-spec`, `tdd` | Implementation against spec or tickets, test-first when wanted |
+| Review | `code-review` + lenses | Standards and spec review, with `security-and-hardening`, `observability-and-instrumentation`, `performance-optimization`, `browser-testing-with-devtools` as review-time lenses |
+| Ship | `pr` | Pull/MR body written against the spec |
+| Learn | `retro` | Retrospective that feeds durable learnings into memory |
+
+Supporting skills: `research` and `prototype` feed the front of the pipeline, `diagnosing-bugs` loops into implementation, `handoff` passes work between sessions, `wayfinder` plans work too big for one session. `setup-repo-workflow` configures a child repo once: its issue tracker, triage labels and domain docs.
+
+Each repo declares its own tracker in its `AGENTS.md` — GitHub, GitLab, local files or anything else — so the same skills work across a mixed estate.
+
+Skills adapted, with thanks and under MIT licence, from [mattpocock/skills](https://github.com/mattpocock/skills) and [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills).

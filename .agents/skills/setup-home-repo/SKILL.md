@@ -1,6 +1,6 @@
 ---
 name: setup-home-repo
-description: Use to set up or refresh a Home Repo: inventory local repos, skills and agent docs, agree a plan, then write AGENTS.md pointers and move shared material in.
+description: Use to set up or refresh a Home Repo: inventory local repos, skills, agent docs and MCP servers, agree a plan, then write AGENTS.md pointers, move shared material in and install the chosen MCP servers.
 ---
 
 # Set up a Home Repo
@@ -13,8 +13,8 @@ Run it inside the Home Repo itself — the repo this skill lives in. The Home Re
 
 - Look up every fact yourself (filesystem, `git`, and the forge CLI matching each remote: `gh` for GitHub, `glab` for GitLab), using subagents for wide searches. Bring the user only decisions.
 - Put decisions to the user in rounds. Number each question, give your recommended answer, and word it so "yes" accepts it. A question that depends on one still open waits for a later round.
-- Until the plan is approved in Step 3, only read.
-- Secrets stay where they are: leave `.env` and other secret files unread.
+- Until the plan is approved in Step 4, only read.
+- Secrets stay where they are: leave `.env` and other secret files unread. When a config file holds a credential, record that one is present, never its value.
 
 ## Step 1: Inventory the repos
 
@@ -42,7 +42,38 @@ Sort each item into exactly one bucket:
 
 Done when every item sits in exactly one bucket.
 
-## Step 3: Agree the plan
+## Step 3: Choose MCP servers
+
+### Inventory what is configured
+
+Find where each harness in use keeps its MCP configuration, at user level and in each chosen repo. Confirm the locations from the harness's own docs or CLI rather than guessing; common examples are `.mcp.json`, `~/.claude.json`, `.cursor/mcp.json`, `.vscode/mcp.json` and `~/.codex/config.toml`. For each configured server, record its name, where it is configured, its scope (user or repo) and whether it currently connects.
+
+### Suggest servers
+
+Suggest a server only where the inventory shows evidence the user would use it:
+
+- the forge behind the repos' remotes
+- the issue tracker referenced in commits, branch names, docs or CI
+- cloud platforms, databases and frameworks named in manifests and config
+- browser automation, where a chosen repo has a web frontend or end-to-end tests
+- documentation lookup, where the repos lean on fast-moving libraries
+
+For each candidate:
+
+- Prefer the server published by the vendor itself. Confirm it exists and read its current install instructions from the vendor's docs; do not rely on memory.
+- Where an authenticated CLI already on the machine covers the same ground (a forge CLI, a cloud CLI), say so and recommend against a redundant server.
+- A server already configured in several repos or at user level is a candidate to move into the Home Repo, like a duplicate skill.
+
+### Ask
+
+Show a table: server, what it gives the agent, the evidence for it, whether it is already installed, and your recommendation. Then ask:
+
+1. Which servers to install (recommend the ones with the strongest evidence, and name the ones you would skip).
+2. Where each one is configured: in the Home Repo's project-level MCP config, so it is versioned and travels with the repo, or at user level. Recommend the Home Repo for servers used across repos, and user level for anything personal to this machine.
+
+Done when every candidate is marked install or skip, and every install has a scope.
+
+## Step 4: Agree the plan
 
 Show a table of every item, where it is now, and its destination:
 
@@ -60,12 +91,20 @@ Under it, show the Home Repo's `AGENTS.md`: a short intro, then an "Other Repos"
 
 Add a hint where a repo needs one, such as "read its AGENTS.md first". Past about 20 repos, group the pointers into one file per area under `repos/` and point at those files instead.
 
-Settle open items in further rounds. Done when the user approves the table and the `AGENTS.md`.
+Under that, show the MCP servers to install: for each, its scope, the config file it will be written to, how it authenticates, and which steps the user must do themselves.
 
-## Step 4: Apply the plan
+Settle open items in further rounds. Done when the user approves the table, the `AGENTS.md` and the MCP list.
+
+## Step 5: Apply the plan
 
 1. Write `AGENTS.md` in the Home Repo. Apply the decision from question 4 of Step 1: symlink `CLAUDE.md` to `AGENTS.md`, write `CLAUDE.md` as a one-line pointer to it, or write nothing extra if the harness loads `AGENTS.md` itself.
 2. Copy each shared item in, keeping skill folders whole.
 3. In each child repo, on a new local branch, remove the copies that moved. Repo-specific material stays.
-4. Commit in the Home Repo. Pushing is the user's call.
-Done when every row of the table is applied. Report each row's outcome, the branches created in each repo, and anything skipped, with the reason.
+4. Install each approved MCP server, one at a time:
+   - Use the harness's own mechanism: its CLI command where it has one, otherwise its config file.
+   - Keep credentials out of tracked files. Prefer OAuth; otherwise reference an environment variable by name and tell the user where to set it. If a server's config cannot avoid an inline secret, configure it at user level instead and say why.
+   - Steps only the user can do (signing in through a browser, creating a token, approving an app in an admin console): walk them through one step at a time. Give the exact URL or command, say what to choose, wait for them to confirm, then carry on.
+   - Verify it: the server connects and lists its tools. If the harness only loads new servers in a new session, say so and tell the user how to check.
+5. Commit in the Home Repo. Pushing is the user's call.
+
+Done when every row of the table is applied. Report each row's outcome, the branches created in each repo, each MCP server's state (verified, waiting on the user, or skipped), and anything skipped, with the reason.

@@ -42,4 +42,4 @@ If the repo is at the pointer's path, the agent works there; otherwise it clones
 
 ## Setup
 
-Start an agent session in your fork and run the `setup-home-repo` skill. It inventories the repos and shared material on the machine, asks for decisions in rounds, and changes nothing until the plan is approved.
+Start an agent session in your fork and run the `setup-home-repo` skill. It inventories the repos, shared material and MCP servers on the machine, suggests MCP servers worth adding, asks for decisions in rounds, and changes nothing until the plan is approved. It then installs the servers you chose, walking you through any sign-in or token step it cannot do itself.

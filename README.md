@@ -1,6 +1,8 @@
 # ai-home
 
-A Home Repo, following [The Home Repo Pattern](https://www.aihero.dev/the-home-repo-pattern): one repository that holds shared skills, `AGENTS.md` and shared docs, with pointers to the other repos. Agent sessions start here, not inside a single repo.
+A template Home Repo, following [The Home Repo Pattern](https://www.aihero.dev/the-home-repo-pattern): one repository that holds shared skills, `AGENTS.md` and shared docs, with pointers to the other repos. Agent sessions start here, not inside a single repo.
+
+Fork or clone this repo to make it yours, then run the `setup-home-repo` skill inside your copy. The skill inventories your repos and shared material, and populates your fork; it never creates the Home Repo itself — the fork is the Home Repo.
 
 ## Why
 
@@ -40,4 +42,4 @@ If the repo is at the pointer's path, the agent works there; otherwise it clones
 
 ## Setup
 
-Start an agent session in this repo and run the `setup-home-repo` skill. It inventories the repos and shared material on this machine, asks for decisions in rounds, and changes nothing until the plan is approved.
+Start an agent session in your fork and run the `setup-home-repo` skill. It inventories the repos and shared material on the machine, asks for decisions in rounds, and changes nothing until the plan is approved.

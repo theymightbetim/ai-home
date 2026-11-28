@@ -1,13 +1,13 @@
 ---
 name: setup-home-repo
-description: Use to set up or refresh this Home Repo: inventory local repos, skills and agent docs, agree a plan, then write AGENTS.md pointers and move shared material in.
+description: Use to set up or refresh a Home Repo: inventory local repos, skills and agent docs, agree a plan, then write AGENTS.md pointers and move shared material in.
 ---
 
-# Set up the Home Repo
+# Set up a Home Repo
 
-This repository is the Home Repo: it holds shared skills, `AGENTS.md` and shared docs, and points at the other repos. Agent sessions run from it. This skill populates it. Source: <https://www.aihero.dev/the-home-repo-pattern>.
+A Home Repo is one git repo that holds shared skills, `AGENTS.md` and shared docs, and points at the user's other repos. Agent sessions run from it. This skill creates or populates one. Source: <https://www.aihero.dev/the-home-repo-pattern>.
 
-Re-running is safe: treat what is already here as the current state and plan only the difference.
+Run it in the folder that holds the user's repos. Nothing in this skill depends on a particular machine or harness: discover every fact rather than assuming it. Re-running inside an existing Home Repo is safe: treat what is already there as the current state and plan only the difference.
 
 ## How to work
 
@@ -18,19 +18,21 @@ Re-running is safe: treat what is already here as the current state and plan onl
 
 ## Step 1: Inventory the repos
 
-Find every git repo under the user's home directory, skipping dependency folders (`node_modules`, `vendor`, `.venv`, `target`, build output) and this repo. For each, record its path, remote, visibility (public or private) and last commit date.
+Find every git repo under the folder the session started in, skipping dependency folders (`node_modules`, `vendor`, `.venv`, `target`, build output). For each, record its path, remote, visibility (public or private) and last commit date.
 
 In the first round, ask:
 
 1. Which repos the Home Repo points at (recommend those with recent commits).
-2. Whether the Home Repo is personal or shared with a team.
-3. Which file the harness loads at session start: `AGENTS.md`, `CLAUDE.md` or both (recommend what the setup shows).
+2. Where the Home Repo lives, and whether it is new or an existing repo (recommend a new private repo beside the others, unless the session already runs inside one).
+3. Whether the Home Repo is personal or shared with a team.
+4. Which file the harness loads at session start: `AGENTS.md`, `CLAUDE.md` or both (recommend what the setup shows).
+5. If both `AGENTS.md` and `CLAUDE.md` are in play: how to keep them in sync. Recommend `AGENTS.md` as the single source of truth with `CLAUDE.md` as a symlink to it; the fallback is a one-line `CLAUDE.md` that points at `AGENTS.md`. One example of this pattern: a Home Repo whose `.claude/skills` is a symlink to its `.agents/skills`, so every harness reads one copy.
 
 Done when every repo found is marked in or out, and the other questions are answered.
 
 ## Step 2: Inventory the shared material
 
-Across the chosen repos and the user-level skill folders (`~/.claude/skills`, `~/.agents/skills`), list every skill (a folder with a `SKILL.md`), every `AGENTS.md` and `CLAUDE.md`, and every doc written for agents: coding standards, glossaries, ADRs.
+Across the chosen repos and the user-level skill folders (such as `~/.claude/skills`, `~/.agents/skills`), list every skill (a folder with a `SKILL.md`), every `AGENTS.md` and `CLAUDE.md`, and every doc written for agents: coding standards, glossaries, ADRs.
 
 Sort each item into exactly one bucket:
 
@@ -63,9 +65,10 @@ Settle open items in further rounds. Done when the user approves the table and t
 
 ## Step 4: Apply the plan
 
-1. Write `AGENTS.md` in the Home Repo. If the harness loads a different file, add that file as a one-line pointer to `AGENTS.md`.
-2. Copy each shared item in, keeping skill folders whole.
-3. In each child repo, on a new local branch, remove the copies that moved. Repo-specific material stays.
-4. Commit in the Home Repo. Pushing is the user's call.
+1. Create the Home Repo if it does not exist yet: `git init`, initial commit, private remote if the user wants one.
+2. Write `AGENTS.md` in the Home Repo. Apply the decision from question 5 of Step 1: symlink `CLAUDE.md` to `AGENTS.md`, write `CLAUDE.md` as a one-line pointer to it, or write nothing extra if the harness loads `AGENTS.md` itself.
+3. Copy each shared item in, keeping skill folders whole.
+4. In each child repo, on a new local branch, remove the copies that moved. Repo-specific material stays.
+5. Commit in the Home Repo. Pushing is the user's call.
 
 Done when every row of the table is applied. Report each row's outcome, the branches created in each repo, and anything skipped, with the reason.

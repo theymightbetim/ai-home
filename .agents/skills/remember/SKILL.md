@@ -1,6 +1,6 @@
 ---
 name: remember
-description: Use when the user says to remember or forget something, or when a session produces a durable learning: a correction, a preference, a decision or a cross-repo gotcha. Adds, updates or removes memory files in this Home Repo.
+description: "Use when the user says to remember or forget something, or when a session produces a durable learning: a correction, a preference, a decision or a cross-repo gotcha. Adds, updates or removes memory files in this Home Repo."
 ---
 
 # Remember

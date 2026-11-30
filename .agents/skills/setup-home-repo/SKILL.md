@@ -1,6 +1,6 @@
 ---
 name: setup-home-repo
-description: Use to set up or refresh a Home Repo: inventory local repos, skills, agent docs, memory and MCP servers, agree a plan, then write AGENTS.md pointers, move shared material in, seed memory and install the chosen MCP servers.
+description: "Use to set up or refresh a Home Repo: inventory local repos, skills, agent docs, memory and MCP servers, agree a plan, then write AGENTS.md pointers, move shared material in, seed memory and install the chosen MCP servers."
 ---
 
 # Set up a Home Repo
@@ -18,7 +18,7 @@ Run it inside the Home Repo itself — the repo this skill lives in. The Home Re
 
 ## Step 1: Inventory the repos
 
-Find every git repo under the folder the session started in, skipping dependency folders (`node_modules`, `vendor`, `.venv`, `target`, build output). For each, record its path, remote, visibility (public or private) and last commit date.
+Find every git repo beside the Home Repo: under its parent folder, plus any other folder the user names. Skip the Home Repo itself and dependency folders (`node_modules`, `vendor`, `.venv`, `target`, build output). For each, record its path, remote, visibility (public or private) and last commit date.
 
 In the first round, ask:
 
@@ -31,12 +31,12 @@ Done when every repo found is marked in or out, and the other questions are answ
 
 ## Step 2: Inventory the shared material
 
-Across the chosen repos and the user-level skill folders (such as `~/.claude/skills`, `~/.agents/skills`), list every skill (a folder with a `SKILL.md`), every `AGENTS.md` and `CLAUDE.md`, and every doc written for agents: coding standards, glossaries, ADRs.
+Across the chosen repos, the Home Repo's own `.agents/skills/`, and the user-level skill folders (such as `~/.claude/skills`, `~/.agents/skills`), list every skill (a folder with a `SKILL.md`), every `AGENTS.md` and `CLAUDE.md`, and every doc written for agents: coding standards, glossaries, ADRs.
 
 Sort each item into exactly one bucket:
 
 - **shared**: true across repos
-- **duplicate**: the same item in several places; diff the copies and mark the newest
+- **duplicate**: the same item, or a skill with the same name, in several places; diff the copies and mark the newest. A same-named skill shadows the other even when the contents differ.
 - **repo-specific**: about one repo's code, commands or domain
 - **installed**: from a published skills repo or marketplace
 
@@ -119,7 +119,15 @@ Under it, show the Home Repo's `AGENTS.md`: a short intro, then an "Other Repos"
 <name> (<what it is>): <local path>. Clone from <remote> if missing.
 ```
 
-Add a hint where a repo needs one, such as "read its AGENTS.md first". Past about 20 repos, group the pointers into one file per area under `repos/` and point at those files instead.
+Add a hint where a repo needs one, such as its default branch. Past about 20 repos, group the pointers into one file per area under `repos/` and point at those files instead.
+
+The `AGENTS.md` also says how to work in a child repo:
+
+```md
+## Working in another repo
+
+Before running a skill against a repo, work from that repo's directory and read its `AGENTS.md`. Its issue tracker and domain docs live in its own `docs/agents/`; if they are missing, run `setup-repo-workflow` there first.
+```
 
 The `AGENTS.md` also carries a "Memory" section:
 

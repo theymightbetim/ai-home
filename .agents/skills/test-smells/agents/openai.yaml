@@ -1,0 +1,3 @@
+interface:
+  display_name: "Test Smells"
+  short_description: "Sniff out bad tests in a suite or diff"

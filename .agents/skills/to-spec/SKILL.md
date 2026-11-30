@@ -62,6 +62,7 @@ A list of testing decisions that were made. Include:
 
 - A description of what makes a good test (only test external behavior, not implementation details)
 - Which modules will be tested
+- The seams agreed in step 2: implementers test only at these
 - Prior art for the tests (i.e. similar types of tests in the codebase)
 
 ## Out of Scope

@@ -66,6 +66,8 @@ The skills in `.agents/skills/` form one pipeline. Run stages by name (`/grill-w
 
 Supporting skills: `research` and `prototype` feed the front of the pipeline, `diagnosing-bugs` loops into implementation, `handoff` passes work between sessions, `wayfinder` plans work too big for one session. `setup-repo-workflow` configures a child repo once: its issue tracker, triage labels and domain docs.
 
+`test-smells` audits existing tests for the smells the `tdd` discipline prevents; `docs/research/` holds its supporting research.
+
 Each repo declares its own tracker in its `AGENTS.md` — GitHub, GitLab, local files or anything else — so the same skills work across a mixed estate.
 
-Skills adapted, with thanks and under MIT licence, from [mattpocock/skills](https://github.com/mattpocock/skills) and [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills).
+Skills adapted, with thanks and under MIT licence, from [mattpocock/skills](https://github.com/mattpocock/skills), [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) and [humanlayer/skills](https://github.com/humanlayer/skills). Their copyright and licence notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

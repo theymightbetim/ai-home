@@ -1,0 +1,3 @@
+interface:
+  display_name: "Setup Home Repo"
+  short_description: "Inventory repos and set up the Home Repo"

@@ -1,6 +1,6 @@
 ---
 name: pr
-description: "Use when writing a PR body."
+description: "Use when writing a pull request or merge request (PR/MR) body."
 metadata:
   credits:
     skill: show-me
@@ -12,6 +12,8 @@ metadata:
 Use this template for writing the PR body:
 
 ```markdown
+<closing reference for each ticket this resolves, e.g. Closes #12>
+
 ## Summary
 
 <diagram, diff-sketch, or tree>
@@ -35,6 +37,10 @@ Use this template for writing the PR body:
 ## Sections
 
 Skip all preambles and keep prose brief. Use the user's domain language from `GLOSSARY.md`.
+
+### Closing references
+
+Link the spec, and close each ticket the change resolves in the forge's closing syntax (`Closes #12`; a tracker outside the forge uses its own key, e.g. `Fixes ABC-123`). Write the Summary and Evidence against that spec: show the behaviour it asked for.
 
 ### Summary
 
@@ -151,7 +157,7 @@ function expandSkill(command: string): string {
 
 #### Guidance
 
-Place each visual next to the short text it supports. Keep only the calls, files, props, states, and boundaries needed to answer the user's current question or the options to resolve the current discussion point.
+Place each visual next to the short text it supports. Keep only the calls, files, props, states, and boundaries a reviewer needs to understand the change.
 
 You may use one of these, you may use several, it is unlikely you will use all of them. Use your judgement and don't overwhelm the user.
 
@@ -161,7 +167,7 @@ Concrete evidence that the change works. Show a before and after.
 
 Screenshots are S-tier - when the environment is set up for it and the change is visual.
 
-Execution-based evidence is A-tier. Test results, console output. Show the exact test that now fails and passes, using pseudocode.
+Execution-based evidence is A-tier. Test results, console output. Name the exact test that fails before the change and passes after, with its output.
 
 ### Merge Danger
 

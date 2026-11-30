@@ -8,13 +8,13 @@ Implement the work described by the user in the spec or tickets.
 
 If the user passes a ticket reference, fetch it from the issue tracker and state its title before starting. If the reference is ambiguous, ask.
 
-Call the Skill tool with "tdd" where possible, at pre-agreed seams.
+Use the `tdd` skill where possible, at the seams the spec or tickets agreed.
 
 Run typechecking regularly, single test files regularly, and the full test suite once at the end.
 
-Once done, call the Skill tool with "code-review" to review the work.
-
 Commit your work to the current branch.
+
+Then use the `code-review` skill with the branch's base as the fixed point (`git merge-base HEAD <default-branch>`). Fix what it raises and commit again.
 
 ---
 Adapted from `implement` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT).

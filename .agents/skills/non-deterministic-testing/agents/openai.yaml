@@ -1,0 +1,3 @@
+interface:
+  display_name: "Non-Deterministic Testing"
+  short_description: "Test systems whose output varies run-to-run"

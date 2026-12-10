@@ -25,6 +25,10 @@ Ask: "What's the public interface, and which seams should we test?" Give each pr
 
 When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), prefer a deep module: a small interface hiding a lot of behaviour, tested at the single highest seam that exercises it.
 
+Seams also decide layer: the seam you choose is a unit, integration, contract, or end-to-end boundary, and the choice is a cost trade — use the `choosing-the-test-layer` skill when it isn't obvious. The short version: push down to the lowest layer that exercises the behavior, test behaviors not methods, and never mock what you can't verify — especially your own database.
+
+For behaviors that chain across API calls, chain inside one test, never across tests — each test manufactures its own precondition state rather than inheriting another test's leftovers.
+
 ## Anti-patterns
 
 - **Implementation-coupled**: mocks internal collaborators, tests private methods, or verifies through a side channel (querying the database instead of using the interface). The tell: the test breaks when you refactor but behavior hasn't changed.

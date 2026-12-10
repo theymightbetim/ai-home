@@ -64,6 +64,8 @@ The skills in `.agents/skills/` form one pipeline. Run stages by name (`/grill-w
 | Ship | `pr` | Pull/MR body written against the spec |
 | Learn | `retro` | Retrospective that feeds durable learnings into memory |
 
+For reviewing *with* the user rather than autonomously — walking an MR together, discussing findings, then posting the verdict — use `interactive-review`; it composes `test-smells` and the review lenses inside a conversation.
+
 Supporting skills: `research` and `prototype` feed the front of the pipeline, `diagnosing-bugs` loops into implementation, `handoff` passes work between sessions, `wayfinder` plans work too big for one session. `setup-repo-workflow` configures a child repo once: its issue tracker, triage labels and domain docs.
 
 `test-smells` audits existing tests for the smells the `tdd` discipline prevents, and `non-deterministic-testing` chooses assertion shapes for output that varies run-to-run; `docs/research/` holds their supporting research.

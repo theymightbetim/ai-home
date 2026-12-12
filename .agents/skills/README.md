@@ -97,10 +97,6 @@ These are used by other skills (`agentic-review` reads their checklists) and on 
 | `handoff` | Another agent (or a fresh session) needs to carry on | A handoff document in your temp directory with suggested skills, pointing at specs, tickets and commits rather than copying them |
 | `retro` | After a session, to make the next one go better | Suggested improvements to the agent's environment: navigation pointers, docs, skills, tooling |
 
-## Skills that live elsewhere
-
-Skills installed globally in `~/.agents/skills` are available too but aren't described here: the Cloudflare skills (`wrangler`, `durable-objects`, `workers-best-practices` and others) and `coderabbit-review`, which runs the CodeRabbit CLI. It only triggers when you ask for CodeRabbit by name ("run CodeRabbit"); every other review request goes to `code-review`.
-
 ## Adding or changing a skill
 
 Each skill is a folder with a `SKILL.md`. Its front matter `description` is what the agent matches your request against, so say in it what the skill does and when to use it. Update this README when you add, rename or remove a skill.

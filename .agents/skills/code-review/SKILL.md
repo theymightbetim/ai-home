@@ -1,15 +1,16 @@
 ---
 name: code-review
-description: "Review the changes since a fixed point (commit, branch, tag, or merge-base), or a merge request, along five axes: Standards (does the code follow this repo's documented coding standards?), Readability (is it DRY, clear and free of code smells?), Spec (does it match what the originating issue/spec asked for?), Security (does it open a vulnerability?) and Risk (what else could this change break, and how far would it reach?). Opens the merge request in the user's browser so they can review alongside, runs each review in its own parallel sub-agent and reports them side by side. Use when the user wants to review a branch, a PR or MR, work-in-progress changes, or asks to \"review since X\"."
+description: "Review the changes since a fixed point (commit, branch, tag, or merge-base), or a merge request, along six axes: Standards (does the code follow this repo's documented coding standards?), Readability (is it DRY, clear and free of code smells?), Spec (does it match what the originating issue/spec asked for?), Security (does it open a vulnerability?), Risk (what else could this change break, and how far would it reach?) and Tests (are the tests useful, non-redundant and complete enough to catch a regression?). Opens the merge request in the user's browser so they can review alongside, runs each review in its own parallel sub-agent and reports them side by side. Use when the user wants to review a branch, a PR or MR, work-in-progress changes, or asks to \"review since X\"."
 ---
 
-Five-axis review of the diff between `HEAD` and a fixed point the user supplies:
+Six-axis review of the diff between `HEAD` and a fixed point the user supplies:
 
 - **Standards**: does the code conform to this repo's documented coding standards?
 - **Readability**: is the code DRY, clearly named and simple enough to change safely?
 - **Spec**: does the code faithfully implement the originating issue / spec?
 - **Security**: does the change introduce a vulnerability someone could reach?
 - **Risk**: what outside the diff depends on what changed, and what breaks if the change is wrong?
+- **Tests**: would the tests catch this change breaking, and is every test in the diff worth keeping?
 
 Every axis runs as a **parallel sub-agent** so they don't pollute each other's context, then this skill aggregates their findings. Start every sub-agent with a fresh context window. Meanwhile the user reads the merge request in their own browser (step 1b).
 
@@ -25,7 +26,7 @@ When the user gives a merge request (a URL or `!123`), its target branch is the 
 
 Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so the comparison is against the merge-base). Also note the list of commits via `git log <fixed-point>..HEAD --oneline`.
 
-Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside five parallel sub-agents.
+Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside six parallel sub-agents.
 
 ### 1b. Open the merge request for the user
 
@@ -74,7 +75,9 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 Lens items are judgement calls, unless the repo documents them as standards.
 
-### 4. Spawn all five sub-agents in parallel
+**Tests:** `test-smells/SKILL.md` (sibling skill folder), plus the repo's documented testing conventions from the Standards source list.
+
+### 4. Spawn all six sub-agents in parallel
 
 Issue every sub-agent call together, in the foreground, and aggregate the reports they return. Each prompt includes the full diff command and commit list, plus the sources below. Each brief names what belongs to another axis, so findings aren't reported twice.
 
@@ -103,11 +106,16 @@ If the spec is missing, skip the Spec sub-agent and note this in the final repor
 **Risk sub-agent prompt:**
 
 - The lens checklists from step 3.
-- The brief: "Research what outside this diff depends on what it changes, and what breaks if the change is wrong. Look beyond the diff: (a) callers and consumers of every changed exported function, type, API response, event, schema or config key (use the language server or search, and name them); (b) data already stored or work already in progress that the new code reads differently (legacy rows, queued jobs, older clients, approvals or retries recorded before deploy); (c) shared code whose change reaches unrelated features; (d) deploy, rollout and rollback: feature flags, migrations, ordering between services, whether a revert is clean; (e) which affected paths the tests don't cover. For each risk give what changes, who or what is affected (with file references), how likely and how bad, and the mitigation or check that would catch it. End with an overall blast radius: contained, moderate or wide. Leave code style, spec fit and security to other reviewers. Under 400 words."
+- The brief: "Research what outside this diff depends on what it changes, and what breaks if the change is wrong. Look beyond the diff: (a) callers and consumers of every changed exported function, type, API response, event, schema or config key (use the language server or search, and name them); (b) data already stored or work already in progress that the new code reads differently (legacy rows, queued jobs, older clients, approvals or retries recorded before deploy); (c) shared code whose change reaches unrelated features; (d) deploy, rollout and rollback: feature flags, migrations, ordering between services, whether a revert is clean. For each risk give what changes, who or what is affected (with file references), how likely and how bad, and the mitigation or check that would catch it. End with an overall blast radius: contained, moderate or wide. Leave code style, spec fit, security and test quality to other reviewers. Under 400 words."
+
+**Tests sub-agent prompt:**
+
+- The `test-smells` skill and the repo's testing conventions from step 3.
+- The brief: "Judge the tests in and around this diff. Report: (a) useless tests: ones that pass whether or not the code works (asserting a mock, an echo of the input, a tautology, only 'does not throw', or nothing at all); (b) bad tests: flaky timing, order dependence, over-mocking that hides the real behaviour, assertions on wording or implementation details rather than outcomes, tests that would break on a harmless refactor; (c) redundant tests: ones that duplicate another test's coverage at the same layer, or check the same thing at several layers for no reason; (d) incomplete testing: changed behaviour with no test, edge cases and error paths the change introduces but nothing exercises, and paths outside the diff that the change reaches with no test (name each and the case to add). For a test the diff added, say whether it would fail if the change were reverted; if you can run it cheaply, do, and say so. Quote the test name and file for each finding. Leave production-code style, security and spec fit to other reviewers. Under 400 words."
 
 ### 5. Aggregate
 
-Present the reports under `## Standards`, `## Readability`, `## Spec`, `## Security` and `## Risk` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the axes are deliberately separate (see _Why separate axes_). Where two axes report the same issue, keep it under the axis it belongs to most and drop the copy.
+Present the reports under `## Standards`, `## Readability`, `## Spec`, `## Security`, `## Risk` and `## Tests` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the axes are deliberately separate (see _Why separate axes_). Where two axes report the same issue, keep it under the axis it belongs to most and drop the copy.
 
 End with a one-line summary: total findings per axis, the worst issue _within each axis_ (if any), and Risk's blast radius rating. Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 
@@ -129,6 +137,7 @@ A change can pass one axis and fail another:
 - Code that does exactly what the issue asked but breaks the project's conventions → **Spec pass, Standards fail.**
 - Clean, correct code that lets an unauthenticated caller reach another tenant's data → **Readability pass, Security fail.**
 - A correct, well-written fix to one endpoint that changes a shared helper's output for every other caller → **Spec pass, Risk fail.**
+- A correct change whose new test only asserts that a mock was called, so it still passes with the change reverted → **Spec pass, Tests fail.**
 
 Reporting them separately stops one axis from masking another.
 

@@ -55,11 +55,12 @@ Match these against tests as you read. Each reads *what it is* → *how to fix*.
 - **Mystery Guest** (M-adjacent): the test depends on something invisible — a fixture file, shared database rows, another test's leftovers. → make everything the test needs visible in its own setup.
 - **Resource Optimism** (M-adjacent): assumes files, ports or services exist without arranging them. → arrange in setup, or skip explicitly with a reason.
 - **Test Run War** (J, flaky signal): tests share mutable state; pass alone, fail together. → isolate state per test.
+- **Chained Test** (J): a test consumes another test's leftovers — ordering does the arranging. The tells: passes in the full suite but fails alone (a **brittle**, depending on a state-setter), or passes alone but fails after another test (a **victim** of a polluter). → chain inside one test, never across tests; each test manufactures its own precondition state.
 - **Sensitive Equality** (M-adjacent, J): exact comparison of things that legitimately vary — floats, timestamps, full-object snapshots, serialised HTML. → compare only the load-bearing part.
 - **Conditional test logic** (M): `if`/`else` or loops in the test body; a test with branches has paths that can't all fail. → parameterise or split until the body is straight-line.
 - **Eager Test** (J): one test verifies several unrelated behaviours. → split per behaviour; each test names one.
 - **Test Code Duplication** (M): the same setup repeated across tests, so one change forces many edits. → hoist shared arrange into fixtures — but keep enough visible that the test still reads as a specification.
-- **Flaky test** (flaky detection): passes and fails with no code change — timing, ordering, randomness, environment. → pin time, seed randomness, remove order dependence; quarantine while unfixed.
+- **Flaky test** (flaky detection): passes and fails with no code change. Diagnose before fixing: passes locally but fails on loaded CI → timing; impossible to reproduce under a debugger → concurrency; order-dependent → the Chained Test tells above; failures near midnight or timezone edges → clock. Repair with evidence behind it: condition polling beats sleep-tuning absolutely (55% of polling fixes fully deflake vs 0% for adjusted sleeps), and a quarter of flaky fixes patch real bugs in the code under test — treat the flake as signal first. → pin time, seed randomness, isolate state, poll conditions; quarantine while unfixed.
 
 ## Reporting
 
@@ -67,4 +68,4 @@ Report per test file, one finding per line: the smell name, `file:line`, a quote
 
 ---
 
-Written for this repo from primary-source research; see `docs/research/identifying-bad-tests.md` for citations.
+Written for this repo from primary-source research; see `docs/research/identifying-bad-tests.md` and `docs/research/reducing-test-flakiness.md` for citations.

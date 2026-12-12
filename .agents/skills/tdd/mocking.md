@@ -3,7 +3,7 @@
 Mock at **system boundaries** only:
 
 - External APIs (payment, email, etc.)
-- Databases (sometimes - prefer test DB)
+- Databases: almost never your own. An internal database you control end-to-end is **not** a mock target — mocks can't verify SQL correctness, constraints, or transaction behavior. Test against the real engine (a containerized test database); reserve mocks for externally-managed databases and services.
 - Time/randomness
 - File system (sometimes)
 

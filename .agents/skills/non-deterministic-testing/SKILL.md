@@ -50,9 +50,9 @@ Layered, cheapest first:
 Stop and reshape the assertion when you see:
 
 - An exact-string assertion on non-deterministic output — Sensitive Equality generalized, and the fourth member of `tdd`'s anti-pattern family.
-- **Retry-until-pass used as a green-making mechanism.** Retries exist to *surface* flaky tests as a distinct outcome; a test that passes on retry is a failed test whose report was suppressed. Configure CI to fail on flaky outcomes, then fix or delete the flake.
+- **Retry-until-pass used as a green-making mechanism.** Retries exist to *surface* flaky tests as a distinct outcome; a test that passes on retry is a failed test whose report was suppressed. And the retry proves almost nothing statistically: ~170 passing reruns are needed for 95% confidence a test is non-flaky — the 5–100 reruns used in practice are nowhere close. Configure CI to fail on flaky outcomes, then fix or delete the flake.
 - **Habitual snapshot re-blessing.** An unexamined `--updateSnapshot` silently re-blesses whatever the system now produces — the tautological test's non-deterministic twin: the expected value derives from the implementation's own current output.
-- `sleep()`-based synchronization — an environmental-control failure; control the dependency, never wait and hope.
+- `sleep()`-based synchronization — an environmental-control failure, and one with a measured repair record: adjusting sleep durations fixes the flakiness 0% of the time, where condition polling succeeds most of the time. Control the dependency, or poll a condition against a generous timeout; never wait and hope.
 - One fixed seed as the only test of randomized behavior.
 - Quarantining flaky tests without fixing them — the suite rots while looking green.
 
@@ -63,4 +63,4 @@ Stop and reshape the assertion when you see:
 
 ---
 
-Written for this repo from primary-source research; see `docs/research/testing-non-deterministic-output.md` for citations.
+Written for this repo from primary-source research; see `docs/research/testing-non-deterministic-output.md` and `docs/research/reducing-test-flakiness.md` for citations.

@@ -60,11 +60,11 @@ The skills in `.agents/skills/` form one pipeline. Run stages by name (`/grill-w
 | Specify | `to-spec` | Turns the conversation into a spec on the repo's tracker |
 | Break down | `to-tickets` | Tracer-bullet tickets with blocking edges, published to the tracker |
 | Build | `implement`, `implement-spec`, `tdd` | Implementation against spec or tickets, test-first when wanted |
-| Review | `code-review` + lenses | Standards and spec review, with `security-and-hardening`, `observability-and-instrumentation`, `performance-optimization`, `browser-testing-with-devtools` as review-time lenses |
+| Review | `agentic-review` | The agent reviews its own work on six axes (standards, readability, spec, security, risk, tests) in parallel sub-agents and fixes what they raise, using `security-and-hardening`, `observability-and-instrumentation`, `performance-optimization`, `browser-testing-with-devtools` and `test-smells` as checklists |
 | Ship | `pr` | Pull/MR body written against the spec |
 | Learn | `retro` | Retrospective that feeds durable learnings into memory |
 
-For reviewing *with* the user rather than autonomously — walking an MR together, discussing findings, then posting the verdict — use `interactive-review`; it composes `test-smells` and the review lenses inside a conversation.
+When you ask for a review — an MR, a branch or a snippet — the agent uses `interactive-review`: it opens the MR in your browser, explains the change, runs the same six sub-agents, verifies their findings, and posts question-style comments and a verdict only once you agree. `code-review` is the entry point that picks between the two.
 
 Supporting skills: `research` and `prototype` feed the front of the pipeline, `diagnosing-bugs` loops into implementation, `handoff` passes work between sessions, `wayfinder` plans work too big for one session. `setup-repo-workflow` configures a child repo once: its issue tracker, triage labels and domain docs.
 

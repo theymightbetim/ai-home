@@ -20,8 +20,9 @@ Use this template for writing the PR body:
 
 ## Evidence
 
-- **Before:** <screenshot/output/failing test run>
-  **After:** <screenshot/output/passing test run>
+- **Before:** <screenshot/video/output/failing test run>
+  **After:** <screenshot/video/output/passing test run>
+- **UI happy path:** <screenshots or a video of the main flow, for any UI change>
 
 ## Merge Danger
 
@@ -163,11 +164,13 @@ You may use one of these, you may use several, it is unlikely you will use all o
 
 ### Evidence
 
-Concrete evidence that the change works. Show a before and after.
+Every PR/MR includes proof that the change works. Never open one without it. Show a before and after.
 
-Screenshots are S-tier - when the environment is set up for it and the change is visual.
+**UI changes always include screenshots or a video of the happy path:** the main flow the change is for, walked end to end in a running app, with each step visible. A video fits a flow with several steps; screenshots fit a single screen or state. Capture them yourself (a browser tool, a preview deployment, or the local dev server) and attach them to the body. On GitLab, upload each file with `glab api projects/<id>/uploads -F file=@<path>` and paste the returned `markdown`. Show the before state too when the change alters something already visible.
 
-Execution-based evidence is A-tier. Test results, console output. Name the exact test that fails before the change and passes after, with its output.
+Execution-based evidence is the floor for every change, UI or not: name the exact test that fails before the change and passes after, with its output, or the command and output that show the new behaviour.
+
+If you can't capture the proof (no environment, missing credentials, a flow you can't reach), don't leave it out silently: say in Evidence what is missing, why, and how a reviewer can check it, and tell the user before opening the MR.
 
 ### Merge Danger
 

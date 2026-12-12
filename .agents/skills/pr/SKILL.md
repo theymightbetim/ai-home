@@ -24,6 +24,11 @@ Use this template for writing the PR body:
   **After:** <screenshot/video/output/passing test run>
 - **UI happy path:** <screenshots or a video of the main flow, for any UI change>
 
+## Test plan
+
+- [x] <what you ran, how, and the result>
+- [ ] <what a reviewer or QA should check, how, and the expected result>
+
 ## Merge Danger
 
 **Door:** <one-way or two-way>
@@ -171,6 +176,16 @@ Every PR/MR includes proof that the change works. Never open one without it. Sho
 Execution-based evidence is the floor for every change, UI or not: name the exact test that fails before the change and passes after, with its output, or the command and output that show the new behaviour.
 
 If you can't capture the proof (no environment, missing credentials, a flow you can't reach), don't leave it out silently: say in Evidence what is missing, why, and how a reviewer can check it, and tell the user before opening the MR.
+
+### Test plan
+
+Every PR/MR has a test plan: the checks that show the change works and breaks nothing nearby, written so a reviewer or QA can repeat them without asking. Evidence shows the result; the test plan shows how to get it.
+
+- One checkbox per check, each with the steps (command, page, or flow) and the expected result.
+- Cover the happy path, the edge and error cases the change introduces, and the nearby features Merge Danger's blast radius names.
+- Tick what you ran yourself; leave unticked what is for the reviewer or QA, and say why you couldn't run it.
+- Name the environment for anything not run locally (preview, integration, a feature flag state).
+- Keep it to the checks that matter. A change with no runtime behaviour, such as docs only, says so in one line.
 
 ### Merge Danger
 

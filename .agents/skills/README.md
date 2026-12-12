@@ -99,7 +99,7 @@ These are used by other skills (`agentic-review` reads their checklists) and on 
 
 ## Skills that live elsewhere
 
-Skills installed globally in `~/.agents/skills` are available too but aren't described here: the Cloudflare skills (`wrangler`, `durable-objects`, `workers-best-practices` and others) and a second `code-review` that runs the CodeRabbit CLI. That one shares its name with this repo's `code-review`, so say "run CodeRabbit" when you mean it.
+Skills installed globally in `~/.agents/skills` are available too but aren't described here: the Cloudflare skills (`wrangler`, `durable-objects`, `workers-best-practices` and others) and `coderabbit-review`, which runs the CodeRabbit CLI. It only triggers when you ask for CodeRabbit by name ("run CodeRabbit"); every other review request goes to `code-review`.
 
 ## Adding or changing a skill
 

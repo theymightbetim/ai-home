@@ -14,7 +14,7 @@ Run typechecking regularly, single test files regularly, and the full test suite
 
 Commit your work to the current branch.
 
-Then use the `code-review` skill with the branch's base as the fixed point (`git merge-base HEAD <default-branch>`). Fix what it raises and commit again.
+Then use the `agentic-review` skill with the branch's base as the fixed point (`git merge-base HEAD <default-branch>`). Fix what it raises and commit again.
 
 ---
 Adapted from `implement` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT).

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Agentic Review"
+  short_description: "Review code the agent just wrote on standards, readability, spec, security, risk and tests"

@@ -32,13 +32,14 @@ Before reaching for controls, spend five minutes thinking like an attacker:
 - [ ] No secrets in code (`git diff --cached -i -G'password|secret|api_key|token' --name-only` — lists only the names of files whose staged diff matches, never the value itself; any output means review those files before committing)
 - [ ] `.gitignore` covers: `.env`, `.env.local`, `*.pem`, `*.key`
 - [ ] `.env.example` uses placeholder values (not real secrets)
+- [ ] No secrets in git history; a secret that ever reached a remote is rotated first, then purged
 
 ## Authentication
 
 - [ ] Passwords hashed with bcrypt (≥12 rounds), scrypt, or argon2
 - [ ] Session cookies: `httpOnly`, `secure`, `sameSite: 'lax'`
 - [ ] Session expiration configured (reasonable max-age)
-- [ ] Rate limiting on login endpoint (≤10 attempts per 15 minutes)
+- [ ] Rate limiting on login endpoint (≤10 attempts per 15 minutes), backed by a shared store when more than one instance serves traffic
 - [ ] Password reset tokens: time-limited (≤1 hour), single-use
 - [ ] Account lockout after repeated failures (optional, with notification)
 - [ ] MFA supported for sensitive operations (optional but recommended)
@@ -116,6 +117,8 @@ Referrer-Policy: strict-origin-when-cross-origin
 Permissions-Policy: camera=(), microphone=(), geolocation=()
 ```
 
+- [ ] Headers confirmed present on a real response (browser DevTools or `curl -I`)
+
 ## CORS Configuration
 
 ```typescript
@@ -144,7 +147,7 @@ cors({ origin: '*' })  // Allows any origin
 
 ## Dependency Security
 
-First locate the **installation boundary**. If the package is matched by a parent `workspaces` declaration, use that workspace root; otherwise use the nearest project root that owns both its manifest and dependency graph. At that boundary, corroborate `packageManager` (when present), the lockfile, and CI commands. Stop if they disagree or competing manager lockfiles exist there. A nested project is independent only when it is outside the parent workspace; independent subprojects may legitimately use different managers.
+First locate the **installation boundary**. If the package is matched by a parent `workspaces` declaration, use that workspace root; otherwise use the nearest project root that owns both its manifest and dependency graph. At that boundary, corroborate `packageManager` (when present), the lockfile, and CI commands (`security-and-hardening/scripts/detect-package-manager <dir>` does this and fails on disagreement). Stop if they disagree or competing manager lockfiles exist there. A nested project is independent only when it is outside the parent workspace; independent subprojects may legitimately use different managers.
 
 | Manager/version signal | Frozen/immutable CI install | Known-advisory audit |
 |---|---|---|

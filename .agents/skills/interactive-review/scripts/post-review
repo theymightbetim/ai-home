@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""Post a user-approved review (inline comments + verdict) to a GitLab MR or GitHub PR."""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from urllib.parse import quote
+
+USAGE = """post-review [--dry-run] <review.json>
+
+Posts inline comments and a verdict through `glab api` (GitLab) or `gh api`
+(GitHub). Refuses to post anything if the MR's current head differs from the
+reviewed head. Reports each comment's success or failure; exits 1 if any failed.
+
+review.json:
+  {
+    "forge": "gitlab" | "github",
+    "project": "group/sub/project",      (GitLab)
+    "repo": "owner/name",                (GitHub)
+    "hostname": "gitlab.example.com",    (optional; forge host for glab/gh)
+    "iid": 123,                          (MR iid or PR number)
+    "reviewed_head": "<40-hex SHA>",     (from fetch-mr)
+    "verdict": "approve" | "approve_with_comments" | "request_changes" | "comment",
+    "body": "summary comment",           (may be empty for a plain approve)
+    "comments": [
+      {"path": "src/a.ts", "line": 42, "body": "..."},             (added/context line)
+      {"path": "src/a.ts", "line": 40, "old_line": 39, "body": "..."}, (context line)
+      {"path": "src/a.ts", "old_line": 39, "body": "..."},          (removed line)
+      {"path": "new.ts", "old_path": "old.ts", "line": 3, "body": "..."}  (renamed file)
+    ]
+  }
+
+GitLab: one discussion per comment (text position from the MR's latest
+version), then the summary as a note, then approval (approve verdicts only,
+pinned to reviewed_head). GitHub: one review with commit_id = reviewed_head.
+
+--dry-run  Print every request (reads and writes) without sending any.
+"""
+
+VERDICTS = {"approve", "approve_with_comments", "request_changes", "comment"}
+GITHUB_EVENT = {
+    "approve": "APPROVE",
+    "approve_with_comments": "APPROVE",
+    "request_changes": "REQUEST_CHANGES",
+    "comment": "COMMENT",
+}
+
+
+class Fail(Exception):
+    pass
+
+
+def die(msg, code=2):
+    print(f"post-review: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def positive_int(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except OSError as exc:
+        die(f"cannot read {path}: {exc}")
+    except json.JSONDecodeError as exc:
+        die(f"{path} is not valid JSON: {exc}")
+    if not isinstance(data, dict):
+        die("review JSON must be an object")
+
+    forge = data.get("forge")
+    if forge not in ("gitlab", "github"):
+        die("forge must be 'gitlab' or 'github'")
+    key = "project" if forge == "gitlab" else "repo"
+    target = data.get(key)
+    if not isinstance(target, str) or not target.strip():
+        die(f"'{key}' is required for {forge}")
+    if forge == "github" and not re.fullmatch(r"[\w.-]+/[\w.-]+", target):
+        die("repo must look like 'owner/name'")
+    host = data.get("hostname")
+    if host is not None and (not isinstance(host, str) or not re.fullmatch(r"[A-Za-z0-9.-]+(:\d+)?", host)):
+        die("hostname must be a plain host name")
+    if not positive_int(data.get("iid")):
+        die("iid must be a positive integer")
+    head = data.get("reviewed_head")
+    if not isinstance(head, str) or not re.fullmatch(r"[0-9a-f]{40}([0-9a-f]{24})?", head):
+        die("reviewed_head must be a full lowercase commit SHA")
+    verdict = data.get("verdict")
+    if isinstance(verdict, str):
+        verdict = re.sub(r"[\s-]+", "_", verdict.strip().lower())
+    if verdict not in VERDICTS:
+        die(f"verdict must be one of {sorted(VERDICTS)}")
+    body = data.get("body", "")
+    if not isinstance(body, str):
+        die("body must be a string")
+    if verdict in ("request_changes", "comment") and not body.strip():
+        die(f"a {verdict} verdict needs a summary body")
+
+    comments = data.get("comments", [])
+    if not isinstance(comments, list):
+        die("comments must be a list")
+    for i, c in enumerate(comments):
+        where = f"comments[{i}]"
+        if not isinstance(c, dict):
+            die(f"{where} must be an object")
+        if not isinstance(c.get("path"), str) or not c["path"]:
+            die(f"{where}.path is required")
+        if "old_path" in c and (not isinstance(c["old_path"], str) or not c["old_path"]):
+            die(f"{where}.old_path must be a non-empty string")
+        if not isinstance(c.get("body"), str) or not c["body"].strip():
+            die(f"{where}.body is required")
+        has_line = "line" in c and c["line"] is not None
+        has_old = "old_line" in c and c["old_line"] is not None
+        if not (has_line or has_old):
+            die(f"{where} needs line, old_line, or both")
+        for k, present in (("line", has_line), ("old_line", has_old)):
+            if present and not positive_int(c[k]):
+                die(f"{where}.{k} must be a positive integer")
+
+    return {
+        "forge": forge,
+        "target": target,
+        "hostname": host,
+        "iid": data["iid"],
+        "head": head,
+        "verdict": verdict,
+        "body": body,
+        "comments": comments,
+    }
+
+
+class Api:
+    def __init__(self, forge, hostname, dry_run):
+        self.cli = "glab" if forge == "gitlab" else "gh"
+        self.hostname = hostname
+        self.dry_run = dry_run
+
+    def __call__(self, method, endpoint, payload=None, placeholder=None):
+        argv = [self.cli, "api", "--method", method]
+        if self.hostname:
+            argv += ["--hostname", self.hostname]
+        argv.append(endpoint)
+        data = None
+        if payload is not None:
+            argv += ["--input", "-"]
+            data = json.dumps(payload)
+        if self.dry_run:
+            print(f"{method} {endpoint}   # {' '.join(argv[:2])}")
+            if payload is not None:
+                print(json.dumps(payload, indent=2))
+            print()
+            return placeholder
+        try:
+            proc = subprocess.run(argv, input=data, capture_output=True, text=True, check=False)
+        except FileNotFoundError:
+            die(f"'{self.cli}' is not installed or not on PATH")
+        if proc.returncode != 0:
+            raise Fail((proc.stderr or proc.stdout).strip() or f"{self.cli} exited {proc.returncode}")
+        try:
+            return json.loads(proc.stdout) if proc.stdout.strip() else None
+        except json.JSONDecodeError:
+            raise Fail(f"unexpected non-JSON response: {proc.stdout[:200]}")
+
+
+def label(c):
+    line = c.get("line") if c.get("line") is not None else f"old {c.get('old_line')}"
+    return f"{c['path']}:{line}"
+
+
+def report_failure(c, err):
+    print(f"FAIL {label(c)}: {err}")
+    print("     text to paste by hand:")
+    for row in c["body"].splitlines() or [""]:
+        print(f"     | {row}")
+
+
+def check_head(review, current):
+    if review["dry_run"]:
+        return
+    if current != review["head"]:
+        die(
+            f"MR head is now {current}, but the review covers {review['head']}. "
+            "Nothing was posted: review the new commits and confirm with the user again.",
+            code=3,
+        )
+
+
+def post_gitlab(review, api):
+    base = f"projects/{quote(review['target'], safe='')}/merge_requests/{review['iid']}"
+    mr = api("GET", base, placeholder={"sha": review["head"]})
+    check_head(review, mr.get("sha"))
+
+    failed = 0
+    if review["comments"]:
+        versions = api(
+            "GET",
+            f"{base}/versions",
+            placeholder=[{
+                "base_commit_sha": "<base_commit_sha>",
+                "start_commit_sha": "<start_commit_sha>",
+                "head_commit_sha": review["head"],
+            }],
+        )
+        if not versions:
+            die("MR has no diff versions", code=1)
+        latest = versions[0]
+        if not review["dry_run"] and latest.get("head_commit_sha") != review["head"]:
+            die(f"latest MR version head {latest.get('head_commit_sha')} != reviewed head; nothing posted", code=3)
+
+        for c in review["comments"]:
+            position = {
+                "position_type": "text",
+                "base_sha": latest["base_commit_sha"],
+                "start_sha": latest["start_commit_sha"],
+                "head_sha": latest["head_commit_sha"],
+                "new_path": c["path"],
+                "old_path": c.get("old_path", c["path"]),
+            }
+            if c.get("line") is not None:
+                position["new_line"] = c["line"]
+            if c.get("old_line") is not None:
+                position["old_line"] = c["old_line"]
+            try:
+                resp = api("POST", f"{base}/discussions", {"body": c["body"], "position": position})
+                if review["dry_run"]:
+                    continue
+                notes = (resp or {}).get("notes") or [{}]
+                got = notes[0].get("position") or {}
+                want_new, want_old = c.get("line"), c.get("old_line")
+                if got.get("new_line") != want_new or (want_old is not None and got.get("old_line") != want_old):
+                    raise Fail(
+                        f"posted (discussion {resp.get('id')}) but anchored at new_line={got.get('new_line')} "
+                        f"old_line={got.get('old_line')}; check it on the MR and delete or move it"
+                    )
+                print(f"ok   {label(c)}: discussion {resp.get('id')}")
+            except Fail as err:
+                failed += 1
+                report_failure(c, err)
+
+    if review["body"].strip():
+        try:
+            resp = api("POST", f"{base}/notes", {"body": review["body"]})
+            if not review["dry_run"]:
+                print(f"ok   summary note {(resp or {}).get('id')}")
+        except Fail as err:
+            failed += 1
+            report_failure({"path": "summary", "line": "-", "body": review["body"]}, err)
+
+    if review["verdict"] in ("approve", "approve_with_comments"):
+        try:
+            api("POST", f"{base}/approve", {"sha": review["head"]})
+            if not review["dry_run"]:
+                print(f"ok   approved at {review['head']}")
+        except Fail as err:
+            failed += 1
+            print(f"FAIL approval: {err}")
+    elif not review["dry_run"]:
+        print(f"note verdict {review['verdict']}: no approval given (set GitLab's review state in the UI if the project uses it)")
+    return failed
+
+
+def post_github(review, api):
+    base = f"repos/{review['target']}/pulls/{review['iid']}"
+    pr = api("GET", base, placeholder={"head": {"sha": review["head"]}})
+    check_head(review, (pr.get("head") or {}).get("sha"))
+
+    comments = []
+    for c in review["comments"]:
+        if c.get("line") is not None:
+            entry = {"path": c["path"], "line": c["line"], "side": "RIGHT", "body": c["body"]}
+        else:
+            entry = {"path": c["path"], "line": c["old_line"], "side": "LEFT", "body": c["body"]}
+        comments.append(entry)
+    payload = {"commit_id": review["head"], "event": GITHUB_EVENT[review["verdict"]], "comments": comments}
+    if review["body"].strip():
+        payload["body"] = review["body"]
+
+    try:
+        resp = api("POST", f"{base}/reviews", payload)
+    except Fail as err:
+        print(f"FAIL review (GitHub posts it atomically, so none of the {len(comments)} comments landed): {err}")
+        for c in review["comments"]:
+            report_failure(c, "not posted")
+        if review["body"].strip():
+            report_failure({"path": "summary", "line": "-", "body": review["body"]}, "not posted")
+        return max(1, len(comments))
+    if not review["dry_run"]:
+        for c in review["comments"]:
+            print(f"ok   {label(c)}")
+        print(f"ok   review {(resp or {}).get('id')} ({payload['event']}) at {review['head']}: {(resp or {}).get('html_url', '')}")
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="post-review", usage=USAGE, add_help=False)
+    parser.add_argument("-h", "--help", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("review", nargs="?")
+    args = parser.parse_args()
+    if args.help:
+        print(USAGE)
+        return 0
+    if not args.review:
+        die("missing <review.json>; see --help")
+
+    review = load(args.review)
+    review["dry_run"] = args.dry_run
+    api = Api(review["forge"], review["hostname"], args.dry_run)
+    if args.dry_run:
+        print("# dry run: nothing is sent; <placeholders> are read from the forge on a real run\n")
+    failed = post_gitlab(review, api) if review["forge"] == "gitlab" else post_github(review, api)
+    if failed:
+        print(f"\n{failed} item(s) failed; hand the user the text above to paste.", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

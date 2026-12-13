@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'U'
+usage: find-skills [DIR ...]
+
+Lists every skill (a folder holding SKILL.md) under each DIR plus ~/.claude/skills,
+~/.agents/skills and the Home Repo's .agents/skills. Prints TSV: name, path, hash
+(of the folder's file contents), then a DUPLICATES section for names found in more
+than one place, saying whether their contents are identical or differ.
+Skips node_modules, vendor, .venv, target. Symlinked folders resolving to the same place count once.
+U
+}
+
+case "${1:-}" in -h|--help) usage; exit 0 ;; esac
+for d in "$@"; do [ -d "$d" ] || { echo "error: not a directory: $d" >&2; exit 2; }; done
+
+home=$(git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null) || { echo "error: cannot locate the Home Repo" >&2; exit 2; }
+roots=("$@" "$HOME/.claude/skills" "$HOME/.agents/skills" "$home/.agents/skills")
+
+if command -v sha256sum >/dev/null; then sha() { sha256sum; }; else sha() { shasum -a 256; }; fi
+
+hash_dir() {
+  (cd "$1" && find . -type f ! -name .DS_Store -print0 | LC_ALL=C sort -z | xargs -0 cat -- | sha | cut -c1-12)
+}
+
+tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
+for r in "${roots[@]}"; do
+  [ -d "$r" ] || continue
+  find -L "$r" \( -name node_modules -o -name vendor -o -name .venv -o -name target -o -name .git \) -prune \
+    -o -name SKILL.md -type f -print 2>/dev/null
+done | while IFS= read -r f; do
+  dir=$(cd "$(dirname "$f")" && pwd -P)
+  printf '%s\t%s\t%s\n' "$(basename "$dir")" "$dir" "$(hash_dir "$dir")"
+done | sort -u > "$tmp"
+
+printf 'name\tpath\thash\n'
+cat "$tmp"
+echo
+echo "DUPLICATES"
+cut -f1 "$tmp" | uniq -d | while IFS= read -r n; do
+  hashes=$(awk -F'\t' -v n="$n" '$1==n{print $3}' "$tmp" | sort -u | wc -l | tr -d ' ')
+  [ "$hashes" = 1 ] && state=identical || state=differ
+  printf '%s\t%s\t%s\n' "$n" "$state" "$(awk -F'\t' -v n="$n" '$1==n{printf "%s ", $2}' "$tmp")"
+done

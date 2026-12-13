@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Lint .agents/skills against the lean-skill conventions.
+
+Usage: scripts/lint-skills [SKILLS_DIR]
+
+Checks, per skill folder:
+  - frontmatter: name matches the folder (lowercase, digits, hyphens, <= 64 chars);
+    description present, <= 400 chars, third person (no you/your/we/our)
+  - SKILL.md stays within the line and word budget
+  - only SKILL.md, CREDITS.md, agents/, references/ and scripts/ at the top level
+  - relative Markdown links resolve, including #anchors into Markdown files
+  - reference files over 100 lines carry a "## Contents" section
+  - no skill points into another skill's SKILL.md or at another skill's "step N"
+  - files under scripts/ are executable
+Exits 1 when any check fails.
+"""
+import os
+import re
+import sys
+from pathlib import Path
+
+MAX_DESCRIPTION = 400
+MAX_LINES = 200
+MAX_WORDS = 1800
+REFERENCE_TOC_OVER = 100
+ALLOWED_FILES = {"SKILL.md", "CREDITS.md"}
+ALLOWED_DIRS = {"agents", "references", "scripts"}
+
+NAME_RE = re.compile(r"^[a-z0-9-]{1,64}$")
+PERSON_RE = re.compile(r"\b(you|your|we|our)\b", re.IGNORECASE)
+LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
+FENCE_RE = re.compile(r"^\s*(```|~~~)")
+INLINE_CODE_RE = re.compile(r"`[^`]*`")
+CROSS_SKILL_RE = re.compile(r"\b([a-z0-9-]+)/SKILL\.md\b")
+STEP_REF_RE = re.compile(r"`([a-z0-9-]+)`'s step \d", re.IGNORECASE)
+
+
+def frontmatter(text):
+    if not text.startswith("---\n"):
+        return None
+    end = text.find("\n---", 4)
+    if end == -1:
+        return None
+    fields = {}
+    for line in text[4:end].splitlines():
+        m = re.match(r"^([A-Za-z_-]+):\s*(.*)$", line)
+        if m:
+            fields[m.group(1)] = m.group(2).strip().strip('"').strip("'")
+    return fields
+
+
+def prose_lines(text):
+    """Yield (lineno, line) outside fenced code blocks, inline code stripped."""
+    fenced = False
+    for i, line in enumerate(text.splitlines(), 1):
+        if FENCE_RE.match(line):
+            fenced = not fenced
+            continue
+        if not fenced:
+            yield i, INLINE_CODE_RE.sub("", line)
+
+
+def slug(heading):
+    s = heading.strip().lower()
+    s = re.sub(r"[^\w\- ]", "", s)
+    return s.replace(" ", "-")
+
+
+def anchors(path):
+    found = set()
+    for _, line in prose_lines(path.read_text(encoding="utf-8")):
+        m = re.match(r"^#{1,6}\s+(.*)$", line)
+        if m:
+            found.add(slug(m.group(1)))
+    return found
+
+
+def check_links(md, errors, root):
+    for lineno, line in prose_lines(md.read_text(encoding="utf-8")):
+        for target in LINK_RE.findall(line):
+            if re.match(r"^[a-z]+:", target) or "<" in target:
+                continue
+            path_part, _, anchor = target.partition("#")
+            dest = (md.parent / path_part).resolve() if path_part else md
+            where = f"{md.relative_to(root)}:{lineno}"
+            if not dest.exists():
+                errors.append(f"{where}: broken link {target}")
+            elif anchor and dest.suffix == ".md" and anchor not in anchors(dest):
+                errors.append(f"{where}: missing anchor #{anchor} in {target}")
+
+
+def lint_skill(skill, errors, root, skill_names):
+    rel = skill.relative_to(root)
+    skill_md = skill / "SKILL.md"
+    if not skill_md.is_file():
+        errors.append(f"{rel}: no SKILL.md")
+        return
+    text = skill_md.read_text(encoding="utf-8")
+    fields = frontmatter(text)
+    if fields is None:
+        errors.append(f"{rel}/SKILL.md: missing frontmatter")
+    else:
+        name = fields.get("name", "")
+        if name != skill.name or not NAME_RE.match(name):
+            errors.append(f"{rel}/SKILL.md: name '{name}' must match folder and [a-z0-9-]{{1,64}}")
+        desc = fields.get("description", "")
+        if not desc:
+            errors.append(f"{rel}/SKILL.md: empty description")
+        if len(desc) > MAX_DESCRIPTION:
+            errors.append(f"{rel}/SKILL.md: description {len(desc)} chars > {MAX_DESCRIPTION}")
+        person = PERSON_RE.search(desc)
+        if person:
+            errors.append(f"{rel}/SKILL.md: description not third person ('{person.group(0)}')")
+
+    lines = text.count("\n") + 1
+    words = len(text.split())
+    if lines > MAX_LINES or words > MAX_WORDS:
+        errors.append(f"{rel}/SKILL.md: {lines} lines / {words} words exceeds {MAX_LINES} / {MAX_WORDS}")
+
+    for entry in skill.iterdir():
+        if entry.name.startswith("."):
+            continue
+        if entry.is_dir() and entry.name not in ALLOWED_DIRS:
+            errors.append(f"{rel}/{entry.name}/: unexpected directory (use references/ or scripts/)")
+        if entry.is_file() and entry.name not in ALLOWED_FILES:
+            errors.append(f"{rel}/{entry.name}: loose file (move under references/ or scripts/)")
+
+    for md in sorted(skill.rglob("*.md")):
+        check_links(md, errors, root)
+        body = md.read_text(encoding="utf-8")
+        md_rel = md.relative_to(root)
+        if "references" in md.relative_to(skill).parts:
+            if body.count("\n") + 1 > REFERENCE_TOC_OVER and not re.search(
+                r"^##\s+(Contents|Table of Contents)\s*$", body, re.MULTILINE
+            ):
+                errors.append(f"{md_rel}: over {REFERENCE_TOC_OVER} lines without a '## Contents' section")
+        for lineno, line in prose_lines(body):
+            for other in CROSS_SKILL_RE.findall(line):
+                if other != skill.name and other in skill_names:
+                    errors.append(f"{md_rel}:{lineno}: points into {other}/SKILL.md; name the skill or link its references/")
+        for lineno, line in enumerate(body.splitlines(), 1):
+            m = STEP_REF_RE.search(line)
+            if m and m.group(1) != skill.name and m.group(1) in skill_names:
+                errors.append(f"{md_rel}:{lineno}: refers to {m.group(1)}'s step number; link a stable reference file")
+
+    scripts = skill / "scripts"
+    if scripts.is_dir():
+        for script in scripts.rglob("*"):
+            if script.is_file() and not os.access(script, os.X_OK) and ".template." not in script.name:
+                errors.append(f"{script.relative_to(root)}: not executable")
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    repo = Path(__file__).resolve().parent.parent
+    skills_dir = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else repo / ".agents" / "skills"
+    root = repo if skills_dir.is_relative_to(repo) else skills_dir.parent
+    if not skills_dir.is_dir():
+        print(f"lint-skills: no such directory: {skills_dir}", file=sys.stderr)
+        return 2
+    skills = sorted(p for p in skills_dir.iterdir() if p.is_dir() and not p.name.startswith("."))
+    names = {p.name for p in skills}
+    errors = []
+    for skill in skills:
+        lint_skill(skill, errors, root, names)
+    for error in errors:
+        print(error)
+    print(f"lint-skills: {len(skills)} skills, {len(errors)} problem(s)", file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

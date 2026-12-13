@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Fetch an MR/PR by the forge's own ref and print the reviewed head and diff command.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: fetch-mr [--remote <name>] <gitlab|github> <iid> <target-branch>
+
+Fetches the MR's target branch and its head by the forge's MR ref
+(GitLab refs/merge-requests/<iid>/head, GitHub refs/pull/<iid>/head), never by
+the author-chosen source branch name, then prints:
+  - the reviewed head SHA (record it; post-review checks it before posting),
+  - the target SHA,
+  - the diff command, written with SHAs only, so it is safe to copy,
+  - git diff --stat and the commits under review.
+
+--remote <name>  Remote that hosts the MR (default: origin).
+<iid>            MR iid (GitLab) or PR number (GitHub).
+<target-branch>  The MR's target branch, e.g. from
+                 glab mr view <iid> -F json  (target_branch) or
+                 gh pr view <n> --json baseRefName.
+EOF
+}
+
+die() { printf 'fetch-mr: %s\n' "$*" >&2; exit 1; }
+
+remote=origin
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --remote) [ "$#" -ge 2 ] || die "--remote needs a value"; remote=$2; shift 2 ;;
+    --) shift; break ;;
+    -*) die "unknown option '$1'; see --help" ;;
+    *) break ;;
+  esac
+done
+[ "$#" -eq 3 ] || die "expected <forge> <iid> <target-branch>; see --help"
+forge=$1 iid=$2 target=$3
+
+case "$forge" in
+  gitlab) mr_ref="refs/merge-requests/$iid/head" ;;
+  github) mr_ref="refs/pull/$iid/head" ;;
+  *) die "forge must be 'gitlab' or 'github', got '$forge'" ;;
+esac
+[[ "$iid" =~ ^[1-9][0-9]*$ ]] || die "iid must be a positive integer, got '$iid'"
+case "$target" in -*) die "target branch may not start with '-'" ;; esac
+git check-ref-format --branch "$target" >/dev/null 2>&1 || die "'$target' is not a valid branch name"
+case "$remote" in -*|'') die "invalid remote name '$remote'" ;; esac
+
+git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
+git remote get-url "$remote" >/dev/null 2>&1 || die "no remote named '$remote'"
+
+git fetch --no-tags --quiet -- "$remote" "+refs/heads/$target:refs/remotes/$remote/$target" \
+  || die "could not fetch target branch '$target' from '$remote'"
+target_sha=$(git rev-parse --verify --quiet "refs/remotes/$remote/$target^{commit}") \
+  || die "target branch '$target' did not resolve after fetch"
+
+git fetch --no-tags --quiet -- "$remote" "$mr_ref" \
+  || die "could not fetch $mr_ref from '$remote' (wrong iid, or the remote isn't the MR's target project?)"
+head_sha=$(git rev-parse --verify --quiet 'FETCH_HEAD^{commit}') || die "FETCH_HEAD did not resolve after fetch"
+
+git merge-base "$target_sha" "$head_sha" >/dev/null || die "target and MR head share no merge-base"
+if git diff --quiet "$target_sha...$head_sha"; then
+  die "MR head $head_sha adds nothing over '$target' (already merged, or wrong target branch?)"
+fi
+
+printf 'Reviewed head: %s\n' "$head_sha"
+printf 'Target:        %s (%s/%s)\n' "$target_sha" "$remote" "$target"
+printf 'Diff:          git diff %s...%s\n' "$target_sha" "$head_sha"
+printf 'Commits:       git log --oneline %s..%s\n\n' "$target_sha" "$head_sha"
+printf '## Stat\n'
+git --no-pager diff --stat "$target_sha...$head_sha"
+printf '\n## Commits\n'
+git --no-pager log --oneline "$target_sha..$head_sha"

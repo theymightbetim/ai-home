@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if git diff --cached --name-only | grep -q '^\.agents/skills/'; then
+  exec "$(git rev-parse --show-toplevel)/scripts/lint-skills"
+fi

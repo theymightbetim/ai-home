@@ -10,6 +10,7 @@ Quick reference checklist for web application performance. Use alongside the `pe
 - [Backend Checklist](#backend-checklist)
 - [Caching Strategies](#caching-strategies)
 - [Measurement Commands](#measurement-commands)
+- [Performance Budgets](#performance-budgets)
 - [Common Anti-Patterns](#common-anti-patterns)
 
 ## Core Web Vitals Targets
@@ -217,6 +218,28 @@ onINPWithAttribution(({ value, attribution }) => {
   const { interactionTarget, inputDelay, processingDuration, presentationDelay } = attribution;
   console.log({ value, interactionTarget, inputDelay, processingDuration, presentationDelay });
 });
+```
+
+## Performance Budgets
+
+Starting budgets; tighten to the product's own targets:
+
+```
+JavaScript bundle: < 200KB gzipped (initial load)
+CSS: < 50KB gzipped
+Images: < 200KB per image (above the fold)
+Fonts: < 100KB total
+API response time: < 200ms (p95)
+Time to Interactive: < 3.5s on 4G
+Lighthouse Performance score: ≥ 90
+```
+
+Enforce in CI, repeating noisy measurements or comparing a median so variance does not make the gate flaky:
+
+```bash
+npx bundlesize --config bundlesize.config.json
+# The CLI package is @lhci/cli; unscoped `lhci` on npm is not it.
+npx --package=@lhci/cli lhci autorun
 ```
 
 ## Common Anti-Patterns

@@ -4,6 +4,16 @@ Code patterns and decision aids for the `security-and-hardening` skill. The skil
 
 Shared checklists (threat modeling, pre-commit checks, security headers, CORS, the package-manager matrix, install-script gate, and the OWASP quick-reference tables) live in `../references/shared/security-checklist.md`.
 
+## Contents
+
+- [OWASP Top 10 Prevention Patterns](#owasp-top-10-prevention-patterns): [Injection](#injection), [Broken Authentication](#broken-authentication), [XSS](#cross-site-scripting-xss), [Broken Access Control](#broken-access-control), [Security Misconfiguration](#security-misconfiguration), [Sensitive Data Exposure](#sensitive-data-exposure), [SSRF](#server-side-request-forgery-ssrf)
+- [Input Validation Patterns](#input-validation-patterns): [Schema Validation](#schema-validation-at-boundaries), [File Upload Safety](#file-upload-safety), [Destructive Operations on Derived Paths](#destructive-operations-on-derived-paths)
+- [Dependency Audit Triage](#dependency-audit-triage)
+- [Rate Limiting](#rate-limiting)
+- [Secrets Management](#secrets-management)
+- [Data Classification](#data-classification) (personal data and privacy)
+- [LLM Output Handling](#llm-output-handling) (AI / LLM features)
+
 ## OWASP Top 10 Prevention Patterns
 
 These are prevention patterns, not a ranking. For the 2021 ordering, see the quick-reference table in `../references/shared/security-checklist.md#owasp-top-10-quick-reference`.
@@ -308,6 +318,14 @@ git diff --cached -i -G'password|secret|api_key|token' --name-only
 
 ## Data Classification
 
+Hardening asks "can an attacker read it?" Privacy asks "should *we* hold it at all, and for how long?" Treat personal data as a liability to minimize:
+
+- **Collect only against a stated purpose.** "Might be useful later" is latent breach scope, not a purpose. Keep PII out of telemetry.
+- **Set retention up front, then actually delete.** Every personal-data store needs a TTL and a working deletion path, including backups, caches, search indexes, and analytics copies. A "delete my account" that only flips a flag is not deletion.
+- **Support the data-subject rights your jurisdiction requires** (GDPR, CCPA, and kin): export, correct, delete. Design the schema so a user's data is findable and erasable.
+- **Consent gates collection and third-party sharing, and is auditable.** Sending PII to an analytics, ad, or LLM vendor is sharing; the vendor needs a data-processing agreement. Make region a configurable policy, not a hardcoded assumption.
+- A privacy incident starts the breach-notification clock: treat it as a production incident and run a postmortem.
+
 Classify personal data as you add fields, so export and deletion requests can find it later:
 
 | Class | Examples | Handling |
@@ -317,6 +335,12 @@ Classify personal data as you add fields, so export and deletion requests can fi
 | **Sensitive** | Health, finance, location, biometrics, gov IDs, anything about minors | Extra basis to collect, stricter access, often encryption + audit logging |
 
 ## LLM Output Handling
+
+Map LLM features (chatbots, summarizers, agents, RAG) to the [OWASP Top 10 for LLM Applications (2025)](https://genai.owasp.org/llm-top-10/):
+
+- **Model output is untrusted input** (LLM05): never into `eval`, SQL, a shell, `innerHTML`, or a file path; parse, validate against a schema, then encode.
+- **Prompts can be hijacked** (LLM01): untrusted text in the context (user message, fetched page, PDF) can carry instructions. The system prompt is not a security boundary; enforce permissions in code.
+- Keep secrets, other tenants' data, and the full system prompt out of the context window (LLM02, LLM07); scope tool permissions, validate every tool argument, confirm destructive actions (LLM06); cap tokens, request rate, and recursion depth (LLM10); partition RAG embeddings per tenant and validate documents before indexing (LLM08).
 
 ```typescript
 // BAD: trusting model output as a command or as markup

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Pin the fixed point for agentic-review and print what the sub-agents need.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: pin-diff [<fixed-point>]
+
+Pins the fixed point of the review and prints:
+  - the fixed point's commit SHA (and HEAD's),
+  - the exact diff command to give every sub-agent,
+  - git diff --stat for that diff,
+  - the commits under review.
+
+<fixed-point>  A commit, branch, tag or other ref. Defaults to the merge-base of
+               HEAD and the default branch (origin/HEAD, falling back to main,
+               master, origin/main, origin/master).
+
+Fails if the ref doesn't resolve to a commit or the diff is empty.
+EOF
+}
+
+die() { printf 'pin-diff: %s\n' "$*" >&2; exit 1; }
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  -*) die "unknown option '$1' (refs may not start with '-'); see --help" ;;
+esac
+[ "$#" -le 1 ] || die "expected at most one argument; see --help"
+
+git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
+git rev-parse --verify --quiet 'HEAD^{commit}' >/dev/null || die "HEAD has no commit"
+
+resolve() { git rev-parse --verify --quiet "$1^{commit}"; }
+
+default_branch() {
+  local ref candidate
+  if ref=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null) && resolve "$ref" >/dev/null; then
+    printf '%s\n' "$ref"; return 0
+  fi
+  for candidate in main master origin/main origin/master; do
+    if resolve "$candidate" >/dev/null; then
+      printf '%s\n' "$candidate"; return 0
+    fi
+  done
+  return 1
+}
+
+if [ "$#" -eq 1 ]; then
+  label=$1
+  fixed=$(resolve "$label") || die "fixed point '$label' does not resolve to a commit"
+else
+  branch=$(default_branch) || die "no default branch found (origin/HEAD, main, master); pass a fixed point"
+  fixed=$(git merge-base HEAD "$branch") || die "HEAD and '$branch' share no merge-base; pass a fixed point"
+  label="merge-base of HEAD and $branch"
+fi
+
+head=$(git rev-parse HEAD)
+
+if git diff --quiet "$fixed...$head"; then
+  die "diff $fixed...HEAD is empty: nothing to review (fixed point: $label)"
+fi
+
+printf 'Fixed point: %s (%s)\n' "$fixed" "$label"
+printf 'HEAD:        %s\n' "$head"
+printf 'Diff:        git diff %s...HEAD\n' "$fixed"
+printf 'Commits:     git log --oneline %s..HEAD\n\n' "$fixed"
+printf '## Stat\n'
+git --no-pager diff --stat "$fixed...$head"
+printf '\n## Commits\n'
+git --no-pager log --oneline "$fixed..$head"

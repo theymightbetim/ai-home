@@ -1,6 +1,6 @@
 ---
 name: setup-repo-workflow
-description: "Configure this repo for the engineering skills: set up its issue tracker, triage label vocabulary, and domain doc layout. Run once before first use of the other engineering skills."
+description: "Configures a repo for the engineering skills: its issue tracker, triage label vocabulary and domain doc layout, written to docs/agents/ and an Agent skills block in AGENTS.md or CLAUDE.md. Use once per repo before first use of the other engineering skills, or to switch trackers."
 disable-model-invocation: true
 ---
 
@@ -18,14 +18,7 @@ This is a prompt-driven skill, not a deterministic script. Explore, present what
 
 ### 1. Explore
 
-Look at the current repo to understand its starting state. Read whatever exists; don't assume:
-
-- `git remote -v` and `.git/config`: is this a GitHub repo? Which one?
-- `AGENTS.md` and `CLAUDE.md` at the repo root: does either exist? Is there already an `## Agent skills` section in either?
-- `docs/adr/` and any `src/*/docs/adr/` directories
-- `docs/agents/`: does this skill's prior output already exist?
-- `.scratch/`: a sign that a local-markdown issue tracker convention is already in use
-- Monorepo signals: a `pnpm-workspace.yaml`, a `workspaces` field in `package.json`, or a populated `packages/*` with its own `src/`. These are present only in a genuinely large multi-package repo; their absence means single-context, which is almost every repo.
+Run `.agents/skills/setup-repo-workflow/scripts/detect` from the repo root (it takes an optional repo path). It prints the remote hosts, whether `AGENTS.md`/`CLAUDE.md` exist and whether `CLAUDE.md` is a symlink or one-line pointer to `AGENTS.md`, any existing `## Agent skills` block, `docs/adr/` and `src/*/docs/adr/` dirs, `docs/agents/` contents (this skill's prior output), `.scratch/` (a sign the local-markdown tracker is in use) and monorepo signals. No monorepo signals means single-context, which is almost every repo. Read any existing files it reports before proposing changes.
 
 ### 2. Present findings and ask
 
@@ -64,7 +57,7 @@ Offer **multi-context** (a root `GLOSSARY-MAP.md` pointing to per-context `GLOSS
 
 Show the user a draft of:
 
-- The `## Agent skills` block to add to whichever of `CLAUDE.md` / `AGENTS.md` is being edited (see step 4 for selection rules)
+- The `## Agent skills` block to add to whichever of `CLAUDE.md` / `AGENTS.md` is being edited (selection rules below)
 - The contents of `docs/agents/issue-tracker.md`, `docs/agents/domain.md`, and `docs/agents/triage-labels.md`
 
 Let them edit before writing.
@@ -101,13 +94,13 @@ The block:
 
 On GitHub or GitLab, create each configured label the tracker lacks (`gh label create` / `glab label create`); on another tracker, use the label operation from its tracker doc.
 
-Then write the docs files using the seed templates in this skill folder as a starting point:
+Then write the docs files using these seed templates as a starting point; open the one matching each choice:
 
-- [issue-tracker-github.md](./issue-tracker-github.md): GitHub issue tracker
-- [issue-tracker-gitlab.md](./issue-tracker-gitlab.md): GitLab issue tracker
-- [issue-tracker-local.md](./issue-tracker-local.md): local-markdown issue tracker
-- [triage-labels.md](./triage-labels.md): label mapping
-- [domain.md](./domain.md): domain doc consumer rules + layout
+- [references/issue-tracker-github.md](references/issue-tracker-github.md): GitHub issue tracker
+- [references/issue-tracker-gitlab.md](references/issue-tracker-gitlab.md): GitLab issue tracker
+- [references/issue-tracker-local.md](references/issue-tracker-local.md): local-markdown issue tracker
+- [references/triage-labels.md](references/triage-labels.md): label mapping
+- [references/domain.md](references/domain.md): domain doc consumer rules + layout
 
 For "other" issue trackers, write `docs/agents/issue-tracker.md` from scratch using the user's description.
 

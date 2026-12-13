@@ -9,7 +9,7 @@ Pick the review skill, say which one and why in one line, then follow that skill
 
 | Situation | Skill |
 |---|---|
-| The agent wrote or changed the code in this session or flow (`implement`, `implement-spec`, `tdd`'s refactor stage, "review your work", "check what you just did") | `agentic-review` |
+| The agent wrote or changed the code in this session or flow (`implement`, `implement-spec`, "review your work", "check what you just did") | `agentic-review` |
 | The user asks for a review of an MR/PR, a branch, a commit range or a snippet ("review !123", "look at this PR", "what do you think of this code") | `interactive-review` |
 
 ## Deciding
@@ -20,3 +20,7 @@ Pick the review skill, say which one and why in one line, then follow that skill
 4. **Still unclear?** Ask one question: "Should I review this on my own and fix what I find, or walk through it with you?" Don't guess.
 
 `interactive-review` runs `agentic-review`'s six axis sub-agents itself, so choosing it never loses coverage.
+
+---
+
+Written for this repo.

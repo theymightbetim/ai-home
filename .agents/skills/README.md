@@ -73,11 +73,9 @@ flowchart LR
 | Skill | Use it when | What you get |
 |---|---|---|
 | `code-review` | A review is requested or due and you haven't said which kind | It decides which review skill fits and hands over: `agentic-review` for code the agent just wrote, `interactive-review` when you ask for a review. If it can't tell, it asks you one question |
-| `agentic-review` | Runs on its own at the end of `implement`, `implement-spec` and `tdd`, on code the agent just wrote | Six parallel reviewers (Standards, Readability, Spec, Security, Risk, Tests) reported side by side, never merged into one ranking. The agent fixes what's in scope and tells you what it left and why |
+| `agentic-review` | Runs on its own at the end of `implement` and `implement-spec`, on code the agent just wrote. `tdd` defers refactoring to it without starting it | Six parallel reviewers (Standards, Readability, Spec, Security, Risk, Tests) reported side by side, never merged into one ranking. The agent fixes what's in scope and tells you what it left and why |
 | `interactive-review` | You ask for a review of an MR, PR, branch or snippet | The MR opened in your browser, the change explained, the same six reviewers run and their findings checked against the code, findings sorted by severity with evidence, your questions answered, and only on your say-so: inline comments worded as questions and a verdict posted to the MR |
 | `pr` | Writing a PR or MR description | A description with a closing ticket reference, a small diagram of the change, required proof it works (screenshots or video of the happy path for UI), a test plan, and how risky the merge is |
-
-Ask for a review and you get `interactive-review`: you're the reviewer and the agent is your guide. `agentic-review` is the agent checking its own work before handing it over; you don't usually call it yourself.
 
 ## Quality checklists
 

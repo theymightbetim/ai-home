@@ -64,7 +64,7 @@ The skills in `.agents/skills/` form one pipeline. Run stages by name (`/grill-w
 | Ship | `pr` | Pull/MR body written against the spec |
 | Learn | `retro` | Retrospective that feeds durable learnings into memory |
 
-When you ask for a review — an MR, a branch or a snippet — the agent uses `interactive-review`: it opens the MR in your browser, explains the change, runs the same six sub-agents, verifies their findings, and posts question-style comments and a verdict only once you agree. `code-review` is the entry point that picks between the two.
+Reviews you ask for — an MR, a branch or a snippet — go to `interactive-review`; `code-review` is the entry point that picks between the two. `.agents/skills/README.md` describes each.
 
 Supporting skills: `research` and `prototype` feed the front of the pipeline, `diagnosing-bugs` loops into implementation, `handoff` passes work between sessions, `wayfinder` plans work too big for one session. `setup-repo-workflow` configures a child repo once: its issue tracker, triage labels and domain docs.
 

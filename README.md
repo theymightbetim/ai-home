@@ -60,7 +60,7 @@ The skills in `.agents/skills/` form one pipeline. Run stages by name (`/grill-w
 | Specify | `to-spec` | Turns the conversation into a spec on the repo's tracker |
 | Break down | `to-tickets` | Tracer-bullet tickets with blocking edges, published to the tracker |
 | Build | `implement`, `implement-spec`, `tdd` | Implementation against spec or tickets, test-first when wanted |
-| Review | `agentic-review` | The agent reviews its own work on six axes (standards, readability, spec, security, risk, tests) in parallel sub-agents and fixes what they raise, using `security-and-hardening`, `observability-and-instrumentation`, `performance-optimization`, `browser-testing-with-devtools` and `test-smells` as checklists |
+| Review | `agentic-review` | The agent reviews its own work on six axes (standards, readability, spec, security, risk, tests) in parallel sub-agents and fixes what's in scope, telling you what it left, using `security-and-hardening`, `observability-and-instrumentation`, `performance-optimization`, `browser-testing-with-devtools` and `test-smells` as checklists |
 | Ship | `pr` | Pull/MR body written against the spec |
 | Learn | `retro` | Retrospective that feeds durable learnings into memory |
 

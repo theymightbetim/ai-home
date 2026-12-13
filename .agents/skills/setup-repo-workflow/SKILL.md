@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Scaffold the per-repo configuration that the engineering skills assume:
 
-- **Issue tracker**: where issues live (GitHub, GitLab or local markdown out of the box; any other tracker described in prose)
+- **Issue tracker**: where issues live (GitHub, GitLab, Linear, Jira or local markdown out of the box; any other tracker described in prose)
 - **Triage labels**: the strings used for the five canonical triage roles
 - **Domain docs**: where `GLOSSARY.md` and ADRs live, and the consumer rules for reading them
 
@@ -30,12 +30,16 @@ Lead each section with the recommended answer so the user can accept it in a wor
 
 > Explainer: The "issue tracker" is where issues live for this repo. Skills like `to-tickets`, `triage`, and `to-spec` read from and write to it. They need to know whether to call `gh issue create`, write a markdown file under `.scratch/`, or follow some other workflow you describe. Pick the place you actually track work for this repo.
 
-Default posture: propose the tracker matching the `git remote` host (GitHub or GitLab), but ask: the tracker and the forge are separate choices, and many teams keep issues in Linear or Jira while code lives on GitHub or GitLab. Offer:
+Default posture: propose the tracker matching the `git remote` host (GitHub or GitLab), unless `detect` reports tracker keys (`ABC-123`) in branch names or commits, which point at Linear or Jira. Either way, ask: the tracker and the forge are separate choices. Offer:
 
 - **GitHub**: issues live in the repo's GitHub Issues (uses the `gh` CLI)
 - **GitLab**: issues live in the repo's GitLab Issues (uses the [`glab`](https://gitlab.com/gitlab-org/cli) CLI)
+- **Linear**: issues live in a Linear team (Linear MCP server, or the `linear` CLI); ask for the team and its key
+- **Jira**: issues live in a Jira project (Atlassian MCP server, or `acli`); ask for the site and project key
 - **Local markdown**: issues live as files under `.scratch/<feature>/` in this repo (good for solo projects or repos without a remote)
-- **Other** (Linear, Jira, etc.): ask how work is tracked, then write the tracker doc so it covers every operation the skills use, under the same headings as the GitHub template: create, read, list, comment, label (including creating a missing label), close, sub-issue, native blocking, and a "Wayfinding operations" section. Add the forge's pull/merge request commands (`gh pr` / `glab mr`), since the tracker doc is the only place they are recorded.
+- **Other**: ask how work is tracked, then write the tracker doc so it covers every operation the skills use, under the same headings as the GitHub template: create, read, list, comment, label (including creating a missing label), close, sub-issue, native blocking, and a "Wayfinding operations" section. Add the forge's pull/merge request commands (`gh pr` / `glab mr`), since the tracker doc is the only place they are recorded.
+
+For Linear and Jira, fill every `<placeholder>` in the template, check that the MCP server or CLI is authenticated (read one issue), and record whether the forge integration closes tickets on merge.
 
 Record the choice in `docs/agents/issue-tracker.md`. The GitHub and GitLab templates carry a "PRs as a request surface" flag, defaulted **off**. Leave it off and don't raise it: a user who wants external PRs in the triage queue can flip the flag in the file later.
 
@@ -47,7 +51,7 @@ Ask exactly one question:
 
 > Do you want to keep the default triage labels? (recommended: **yes**)
 
-The defaults are the five canonical roles, each label string equal to its name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. On **yes**, write them as-is. Only if the user says no, usually because their tracker already uses other names (e.g. `bug:triage` for `needs-triage`), collect the overrides so `triage` applies existing labels instead of creating duplicates.
+The defaults are the five canonical roles, each label string equal to its name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. On **yes**, write them as-is. Only if the user says no, usually because their tracker already uses other names (e.g. `bug:triage` for `needs-triage`) or models triage as workflow state (Linear's Triage stage, Jira statuses), collect the overrides, marking each as a label or a state, so `triage` applies existing labels instead of creating duplicates.
 
 **Section C: Domain docs.** Default to **single-context** (one `GLOSSARY.md` + `docs/adr/` at the repo root). This fits almost every repo; write it without asking.
 
@@ -92,13 +96,15 @@ The block:
 [one-line summary of layout: "single-context" or "multi-context"]. See `docs/agents/domain.md`.
 ```
 
-On GitHub or GitLab, create each configured label the tracker lacks (`gh label create` / `glab label create`); on another tracker, use the label operation from its tracker doc.
+On GitHub or GitLab, create each configured label the tracker lacks (`gh label create` / `glab label create`); on another tracker, use the label operation from its tracker doc. Roles mapped to a state need no label.
 
 Then write the docs files using these seed templates as a starting point; open the one matching each choice:
 
 - [references/issue-tracker-github.md](references/issue-tracker-github.md): GitHub issue tracker
 - [references/issue-tracker-gitlab.md](references/issue-tracker-gitlab.md): GitLab issue tracker
 - [references/issue-tracker-local.md](references/issue-tracker-local.md): local-markdown issue tracker
+- [references/issue-tracker-linear.md](references/issue-tracker-linear.md): Linear issue tracker
+- [references/issue-tracker-jira.md](references/issue-tracker-jira.md): Jira issue tracker
 - [references/triage-labels.md](references/triage-labels.md): label mapping
 - [references/domain.md](references/domain.md): domain doc consumer rules + layout
 

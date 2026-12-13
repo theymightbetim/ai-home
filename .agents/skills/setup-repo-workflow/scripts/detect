@@ -26,6 +26,15 @@ else
   echo "not a git repo"
 fi
 
+echo "== tracker keys (branches and last 200 commit subjects)"
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  keys=$( { git for-each-ref --format='%(refname:short)' refs/heads refs/remotes 2>/dev/null; git log -200 --format=%s 2>/dev/null || true; } \
+    | grep -oiE '\b[a-z][a-z0-9]{1,9}-[0-9]+\b' | tr '[:lower:]' '[:upper:]' | sed 's/-[0-9]*$//' | sort | uniq -c | sort -rn | head -5 || true)
+  echo "${keys:-none (no ABC-123 style keys)}"
+else
+  echo "not a git repo"
+fi
+
 echo "== agent files"
 for f in AGENTS.md CLAUDE.md; do
   if [ -L "$f" ]; then echo "$f: symlink -> $(readlink "$f")"

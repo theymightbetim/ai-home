@@ -46,7 +46,7 @@ Skip all preambles and keep prose brief. Use the user's domain language from `GL
 
 ### Closing references
 
-Link the spec, and close each ticket the change resolves in the forge's closing syntax (`Closes #12`; a tracker outside the forge uses its own key, e.g. `Fixes ABC-123`). Write the Summary and Evidence against that spec: show the behaviour it asked for.
+Link the spec, and close each ticket the change resolves the way the repo's tracker doc (`docs/agents/issue-tracker.md`) says: the forge's closing syntax (`Closes #12`), or the tracker's key (`Fixes ABC-123`) when an integration closes it on merge. Where nothing closes it automatically, reference the key and tell the user the ticket needs a manual transition. Write the Summary and Evidence against that spec: show the behaviour it asked for.
 
 ### Summary
 

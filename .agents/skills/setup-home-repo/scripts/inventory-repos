@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'U'
+usage: inventory-repos [DIR ...]
+
+Finds git repos under each DIR (default: the parent of the Home Repo) and prints
+TSV: path, origin remote (or first remote, "-" if none), last commit date (ISO, "-" if none).
+Skips the Home Repo itself and node_modules, vendor, .venv, target, dist, build.
+Visibility is not checked here; ask the forge CLI (gh/glab repo view) per remote.
+U
+}
+
+case "${1:-}" in -h|--help) usage; exit 0 ;; esac
+
+home=$(git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null) || { echo "error: cannot locate the Home Repo" >&2; exit 2; }
+[ $# -eq 0 ] && set -- "$(dirname "$home")"
+for d in "$@"; do [ -d "$d" ] || { echo "error: not a directory: $d" >&2; exit 2; }; done
+
+printf 'path\tremote\tlast_commit\n'
+find "$@" \( -name node_modules -o -name vendor -o -name .venv -o -name target -o -name dist -o -name build \) -prune \
+  -o -name .git -print -prune 2>/dev/null | sort | while IFS= read -r g; do
+  repo=$(cd "$(dirname "$g")" && pwd -P)
+  [ "$repo" = "$(cd "$home" && pwd -P)" ] && continue
+  remote=$(git -C "$repo" remote get-url origin 2>/dev/null || git -C "$repo" remote 2>/dev/null | head -n1 | xargs -r -I{} git -C "$repo" remote get-url {} 2>/dev/null || true)
+  date=$(git -C "$repo" log -1 --format=%cs 2>/dev/null || true)
+  printf '%s\t%s\t%s\n' "$repo" "${remote:--}" "${date:--}"
+done

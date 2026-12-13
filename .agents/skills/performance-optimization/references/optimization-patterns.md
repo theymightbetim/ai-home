@@ -4,6 +4,17 @@ Worked fixes for the anti-patterns named in Step 3 of the `performance-optimizat
 
 Checklists, measurement commands, TTFB diagnosis, and caching read/write strategies live in `../references/shared/performance-checklist.md`.
 
+## Contents
+
+- [N+1 Queries (Backend)](#n1-queries-backend)
+- [Unbounded Data Fetching](#unbounded-data-fetching)
+- [Queries That Ignore Their Index](#queries-that-ignore-their-index)
+- [Connection Pool Exhaustion](#connection-pool-exhaustion)
+- [Missing Image Optimization (Frontend)](#missing-image-optimization-frontend)
+- [Unnecessary Re-renders (React)](#unnecessary-re-renders-react)
+- [Large Bundle Size](#large-bundle-size)
+- [Missing Caching (Backend)](#missing-caching-backend)
+
 ## N+1 Queries (Backend)
 
 ```typescript
@@ -48,7 +59,7 @@ Three things in the output decide the fix:
 | What you see | What it means |
 |---|---|
 | `Seq Scan` on a large table where you expected an index | No usable index for this predicate |
-| Estimated `rows=` off from actual by an order of magnitude | Stale statistics; the planner is choosing on bad information |
+| Estimated `rows=` off from actual by an order of magnitude | Stale statistics; the planner is choosing on bad information. Run `ANALYZE` on the table rather than adding an index |
 | A `Sort` node above the scan | The index covers the filter but not the `ORDER BY` |
 
 Index for the **shape of the query**, not the column in isolation. In a composite index, equality columns come first, then the range or sort column:

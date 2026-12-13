@@ -97,4 +97,8 @@ These are used by other skills (`agentic-review` reads their checklists) and on 
 
 ## Adding or changing a skill
 
-Each skill is a folder with a `SKILL.md`. Its front matter `description` is what the agent matches your request against, so say in it what the skill does and when to use it. Update this README when you add, rename or remove a skill.
+Each skill is a folder with a `SKILL.md`. Its front matter `description` is what the agent matches your request against, so say in it, in the third person, what the skill does and when to use it. Update this README when you add, rename or remove a skill.
+
+Keep `SKILL.md` lean: the workflow and the rules, each stated once. Depth the agent needs only sometimes goes in `references/` (one level deep, linked from `SKILL.md` with when to open it; files other skills read go in `references/shared/`), and fixed, fragile step sequences go in `scripts/`, which the agent runs rather than reads. Point at another skill by name or by a file under its `references/`, never at a step or section of its `SKILL.md`.
+
+`scripts/lint-skills` checks these rules. Enable it as a pre-commit hook once per clone with `git config core.hooksPath .githooks`.

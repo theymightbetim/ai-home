@@ -59,13 +59,13 @@ When the user states how something works, check whether the code agrees. If you 
 
 ### Update GLOSSARY.md inline
 
-When a term is resolved, update `GLOSSARY.md` right there. Don't batch these up: capture them as they happen. Use the format in [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md).
+When a term is resolved, update `GLOSSARY.md` right there. Don't batch these up: capture them as they happen. Use the format in [references/GLOSSARY-FORMAT.md](references/GLOSSARY-FORMAT.md).
 
 `GLOSSARY.md` should be totally devoid of implementation details. Do not treat `GLOSSARY.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
 
 ### Offer ADRs sparingly
 
-Only offer an ADR when it passes all three tests in [ADR-FORMAT.md](./ADR-FORMAT.md#when-to-offer-an-adr): hard to reverse, surprising without context, and the result of a real trade-off. Use the format there.
+Only offer an ADR when it passes all three tests in [references/ADR-FORMAT.md](references/ADR-FORMAT.md#when-to-offer-an-adr): hard to reverse, surprising without context, and the result of a real trade-off. Use the format there.
 
 ---
 Adapted from `domain-modeling` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT).

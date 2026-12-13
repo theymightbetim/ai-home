@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Detect the package manager for one installation boundary.
+
+Usage: detect-package-manager [--audit] [DIR]
+
+Looks in DIR (default: current directory) for lockfiles, the package.json
+`packageManager` field, and CI config (.github/workflows/*, .gitlab-ci.yml).
+Prints the manager, version (when pinned) and lockfile.
+
+Exit codes:
+  0  one manager detected and all signals agree (or no lockfile found)
+  1  competing lockfiles, or packageManager/CI disagree with the lockfile
+  2  usage error
+With --audit, runs the manager's native audit (JSON where supported) and
+exits with the audit's exit code.
+"""
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+# manager -> lockfiles (one manager per ecosystem lockfile)
+LOCKFILES = {
+    "npm": ["package-lock.json", "npm-shrinkwrap.json"],
+    "pnpm": ["pnpm-lock.yaml"],
+    "yarn": ["yarn.lock"],
+    "bun": ["bun.lockb", "bun.lock"],
+    "pip": ["requirements.txt"],
+    "poetry": ["poetry.lock"],
+    "uv": ["uv.lock"],
+    "cargo": ["Cargo.lock"],
+    "go": ["go.sum"],
+    "bundler": ["Gemfile.lock"],
+    "composer": ["composer.lock"],
+}
+ECOSYSTEM = {
+    "npm": "js", "pnpm": "js", "yarn": "js", "bun": "js",
+    "pip": "py", "poetry": "py", "uv": "py",
+    "cargo": "rust", "go": "go", "bundler": "ruby", "composer": "php",
+}
+CI_PATTERNS = {
+    "npm": r"\bnpm (ci|install|i)\b",
+    "pnpm": r"\bpnpm\b",
+    "yarn": r"\byarn\b",
+    "bun": r"\bbun (install|i)\b",
+    "pip": r"\bpip3? install\b",
+    "poetry": r"\bpoetry\b",
+    "uv": r"\buv (sync|pip)\b",
+    "cargo": r"\bcargo\b",
+    "go": r"\bgo (build|test|mod)\b",
+    "bundler": r"\bbundle (install|exec)\b",
+    "composer": r"\bcomposer\b",
+}
+# Native audit commands; JSON output where the tool supports it.
+AUDIT = {
+    "npm": ["npm", "audit", "--json"],
+    "pnpm": ["pnpm", "audit", "--json"],
+    "yarn": None,  # version-dependent; resolved below
+    "bun": ["bun", "audit", "--json"],
+    "pip": ["pip-audit", "-r", "requirements.txt", "-f", "json"],
+    "poetry": ["pip-audit", "-f", "json"],
+    "uv": ["uv", "audit"],
+    "cargo": ["cargo", "audit", "--json"],
+    "go": ["govulncheck", "-json", "./..."],
+    "bundler": ["bundle-audit", "check"],
+    "composer": ["composer", "audit", "--format=json"],
+}
+
+
+def usage(code: int) -> None:
+    print(__doc__.strip(), file=sys.stderr if code else sys.stdout)
+    sys.exit(code)
+
+
+def main(argv: list[str]) -> int:
+    audit = False
+    dirs = []
+    for a in argv:
+        if a in ("-h", "--help"):
+            usage(0)
+        elif a == "--audit":
+            audit = True
+        elif a.startswith("-"):
+            print(f"error: unknown option {a}", file=sys.stderr)
+            usage(2)
+        else:
+            dirs.append(a)
+    if len(dirs) > 1:
+        print("error: at most one DIR", file=sys.stderr)
+        usage(2)
+    root = Path(dirs[0] if dirs else ".").resolve()
+    if not root.is_dir():
+        print(f"error: not a directory: {root}", file=sys.stderr)
+        return 2
+
+    found = {m: [f for f in fs if (root / f).is_file()] for m, fs in LOCKFILES.items()}
+    found = {m: fs for m, fs in found.items() if fs}
+
+    declared, declared_ver = None, None
+    pkg = root / "package.json"
+    if pkg.is_file():
+        try:
+            pm = json.loads(pkg.read_text()).get("packageManager")
+        except (json.JSONDecodeError, OSError) as e:
+            print(f"error: cannot parse {pkg}: {e}", file=sys.stderr)
+            return 1
+        if isinstance(pm, str) and "@" in pm:
+            declared, declared_ver = pm.split("@", 1)
+            declared_ver = declared_ver.split("+", 1)[0]
+
+    ci_files = sorted((root / ".github" / "workflows").glob("*.y*ml"))
+    if (root / ".gitlab-ci.yml").is_file():
+        ci_files.append(root / ".gitlab-ci.yml")
+    ci_text = "\n".join(p.read_text(errors="replace") for p in ci_files)
+    ci_hits = {m for m, pat in CI_PATTERNS.items() if re.search(pat, ci_text)}
+
+    problems = []
+    by_eco: dict[str, list[str]] = {}
+    for m in found:
+        by_eco.setdefault(ECOSYSTEM[m], []).append(m)
+    for eco, ms in by_eco.items():
+        # requirements.txt alongside poetry/uv lock is common export output; not competing.
+        strict = [m for m in ms if not (m == "pip" and len(ms) > 1)]
+        if len(strict) > 1:
+            files = ", ".join(f for m in strict for f in found[m])
+            problems.append(f"competing {eco} lockfiles at one boundary: {files}")
+        by_eco[eco] = strict
+
+    managers = [m for ms in by_eco.values() for m in ms]
+    js = by_eco.get("js", [])
+    if declared:
+        if declared not in LOCKFILES:
+            problems.append(f"packageManager names unknown manager '{declared}'")
+        elif js and declared not in js:
+            problems.append(f"packageManager says {declared} but lockfile is for {js[0]}")
+        elif not js:
+            managers.insert(0, declared)
+    for m in managers:
+        rivals = {r for r in ci_hits if ECOSYSTEM[r] == ECOSYSTEM[m] and r != m}
+        # `npm` often appears in CI alongside others (npm i -g pnpm); only flag when the manager itself is absent.
+        if rivals and m not in ci_hits and ECOSYSTEM[m] != "py":
+            problems.append(f"CI uses {', '.join(sorted(rivals))} but lockfile says {m}")
+
+    print(f"directory: {root}")
+    if not managers:
+        print("manager: none (no lockfile or packageManager found)")
+    for m in managers:
+        ver = declared_ver if m == declared else "unpinned"
+        lock = ", ".join(found.get(m, [])) or "none (lockfile missing)"
+        print(f"manager: {m}  version: {ver}  lockfile: {lock}")
+    print("ci: " + (", ".join(sorted(ci_hits)) if ci_hits else "no manager commands found")
+          + f" ({len(ci_files)} CI file(s))")
+
+    if problems:
+        for p in problems:
+            print(f"DISAGREEMENT: {p}", file=sys.stderr)
+        print("Resolve before installing or auditing; see references/supply-chain.md.", file=sys.stderr)
+        return 1
+
+    if not audit:
+        return 0
+    if len(managers) != 1:
+        print("error: --audit needs exactly one detected manager", file=sys.stderr)
+        return 1
+    m = managers[0]
+    if not found.get(m):
+        print(f"error: no committed lockfile for {m}; audit would not reflect it", file=sys.stderr)
+        return 1
+    cmd = AUDIT[m]
+    if m == "yarn":
+        classic = not declared_ver or declared_ver.startswith("1.")
+        cmd = ["yarn", "audit", "--json"] if classic else ["yarn", "npm", "audit", "--json", "--recursive"]
+    if shutil.which(cmd[0]) is None:
+        print(f"error: audit tool '{cmd[0]}' not on PATH", file=sys.stderr)
+        return 1
+    print("running: " + " ".join(cmd), file=sys.stderr)
+    return subprocess.run(cmd, cwd=root).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

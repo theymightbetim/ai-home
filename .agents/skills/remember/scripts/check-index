@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Check memory indexes: every memory file has an index line and every index link resolves."""
+import re
+import sys
+from pathlib import Path
+
+USAGE = """usage: check-index [MEMORY_DIR]
+
+Checks MEMORY_DIR (default: ./memory) and MEMORY_DIR/local/ if present:
+  - every .md file other than MEMORY.md has a line in that folder's MEMORY.md
+  - every Markdown link in MEMORY.md resolves to a file
+Warns when an index exceeds 50 lines. Exits 1 on any mismatch."""
+
+LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
+MAX_LINES = 50
+
+
+def check(folder: Path) -> int:
+    index = folder / "MEMORY.md"
+    if not index.is_file():
+        print(f"ERROR {folder}: no MEMORY.md")
+        return 1
+    errors = 0
+    lines = index.read_text(encoding="utf-8").splitlines()
+    if len(lines) > MAX_LINES:
+        print(f"WARN  {index}: {len(lines)} lines (over {MAX_LINES}); merge or prune memories")
+    linked = set()
+    for n, line in enumerate(lines, 1):
+        for target in LINK.findall(line):
+            if "://" in target or target.startswith("mailto:"):
+                continue
+            path = (folder / target).resolve()
+            linked.add(path)
+            if not path.is_file():
+                print(f"ERROR {index}:{n}: link does not resolve: {target}")
+                errors += 1
+    for md in sorted(folder.glob("*.md")):
+        if md.name != "MEMORY.md" and md.resolve() not in linked:
+            print(f"ERROR {md}: no index line in {index}")
+            errors += 1
+    return errors
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if args and args[0] in ("-h", "--help"):
+        print(USAGE)
+        return 0
+    if len(args) > 1:
+        print(USAGE, file=sys.stderr)
+        return 2
+    root = Path(args[0] if args else "memory")
+    if not root.is_dir():
+        print(f"error: {root} is not a directory", file=sys.stderr)
+        return 2
+    folders = [root] + ([root / "local"] if (root / "local").is_dir() else [])
+    errors = sum(check(f) for f in folders)
+    if errors:
+        print(f"{errors} problem(s) found")
+        return 1
+    print("OK: " + ", ".join(str(f) for f in folders))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,6 +1,6 @@
 ---
 name: retro
-description: "Conduct a retrospective on a coding session."
+description: "Runs a retrospective on a coding session and suggests improvements to the agent's environment (navigation, checks, standards, steering, tooling). Use when the user asks for a retro on a session."
 disable-model-invocation: true
 ---
 

@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Compare baseline and candidate benchmark runs and give a KEEP/REVERT verdict.
+
+Usage:
+  compare-runs --baseline A,B,C --candidate X,Y,Z
+               [--lower-is-better | --higher-is-better] [--threshold PCT]
+
+Each side needs at least 3 runs, measured the same way.
+Default direction: lower is better (latency, size). Default threshold: 0%.
+
+Decision rule (documented so verdicts are reproducible):
+  1. delta % = (candidate mean - baseline mean) / baseline mean * 100,
+     signed so positive means improvement.
+  2. The delta is "beyond noise" only if BOTH hold:
+     a. Welch's t statistic |t| exceeds the two-sided 95% critical value of
+        Student's t at the Welch-Satterthwaite degrees of freedom, and
+     b. the run ranges do not overlap (every candidate run beats every
+        baseline run in the improving direction, or vice versa).
+  3. KEEP when improvement is beyond noise and exceeds --threshold.
+     Otherwise REVERT (within noise, below threshold, or worse).
+Correctness still gates the verdict: a red test is a REVERT regardless.
+Exit code: 0 for KEEP, 1 for REVERT, 2 for usage errors.
+"""
+import argparse
+import math
+import statistics
+import sys
+
+# Two-sided 95% critical values of Student's t by degrees of freedom.
+T95 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365,
+       8: 2.306, 9: 2.262, 10: 2.228, 12: 2.179, 15: 2.131, 20: 2.086,
+       25: 2.060, 30: 2.042, 40: 2.021, 60: 2.000, 120: 1.980}
+
+
+def t_crit(df: float) -> float:
+    d = max(1, math.floor(df))  # round down: conservative
+    keys = [k for k in sorted(T95) if k <= d]
+    return T95[keys[-1]] if d <= 120 else 1.960
+
+
+def die(msg: str) -> None:
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def parse(name: str, s: str) -> list[float]:
+    try:
+        vals = [float(x) for x in s.split(",") if x.strip()]
+    except ValueError:
+        die(f"--{name} must be comma-separated numbers, got {s!r}")
+    if len(vals) < 3:
+        die(f"--{name} needs at least 3 runs (got {len(vals)}); noise cannot be estimated")
+    if any(math.isnan(v) or math.isinf(v) for v in vals):
+        die(f"--{name} contains non-finite values")
+    return vals
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(
+        description=__doc__.split("\n\n", 1)[1].split("Usage:")[0] or None,
+        usage=__doc__.split("Usage:")[1].split("\n\n")[0].strip(),
+        epilog=__doc__.split("\n\n", 2)[2], formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--baseline", required=True)
+    p.add_argument("--candidate", required=True)
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--lower-is-better", dest="lower", action="store_true", default=True)
+    g.add_argument("--higher-is-better", dest="lower", action="store_false")
+    p.add_argument("--threshold", type=float, default=0.0, metavar="PCT",
+                   help="minimum improvement in percent to keep (default 0)")
+    a = p.parse_args()
+    if a.threshold < 0:
+        p.error("--threshold must be >= 0")
+
+    base, cand = parse("baseline", a.baseline), parse("candidate", a.candidate)
+    mb, mc = statistics.mean(base), statistics.mean(cand)
+    if mb == 0:
+        die("baseline mean is 0; percent delta undefined")
+    sb, sc = statistics.stdev(base), statistics.stdev(cand)
+
+    sign = -1 if a.lower else 1
+    delta = sign * (mc - mb) / abs(mb) * 100  # positive = improvement
+
+    vb, vc = sb ** 2 / len(base), sc ** 2 / len(cand)
+    se = math.sqrt(vb + vc)
+    if se == 0:
+        t, df = (math.inf if mc != mb else 0.0), float(len(base) + len(cand) - 2)
+    else:
+        t = (mc - mb) / se
+        denom = (vb ** 2 / (len(base) - 1) if vb else 0) + (vc ** 2 / (len(cand) - 1) if vc else 0)
+        df = (vb + vc) ** 2 / denom if denom else float(len(base) + len(cand) - 2)
+    crit = t_crit(df)
+    better = (lambda c, b: c < b) if a.lower else (lambda c, b: c > b)
+    disjoint = all(better(c, b) for c in cand for b in base) or all(better(b, c) for c in cand for b in base)
+    beyond = abs(t) > crit and disjoint
+
+    for label, xs, m, s in (("baseline", base, mb, sb), ("candidate", cand, mc, sc)):
+        print(f"{label:9}  n={len(xs)}  mean={m:.4g}  median={statistics.median(xs):.4g}  "
+              f"stdev={s:.4g}  range=[{min(xs):.4g}, {max(xs):.4g}]")
+    print(f"direction: {'lower' if a.lower else 'higher'} is better")
+    print(f"delta: {delta:+.2f}% ({'improvement' if delta > 0 else 'regression' if delta < 0 else 'no change'})")
+    print(f"noise: |t|={abs(t):.3g} vs t_crit={crit:.3g} (df={df:.1f}), ranges "
+          f"{'disjoint' if disjoint else 'overlap'} -> {'beyond' if beyond else 'within'} noise")
+
+    if not beyond:
+        verdict, why = "REVERT", "delta is within run-to-run noise"
+    elif delta <= 0:
+        verdict, why = "REVERT", "candidate is worse"
+    elif delta < a.threshold:
+        verdict, why = "REVERT", f"improvement below {a.threshold:g}% threshold"
+    else:
+        verdict, why = "KEEP", "improvement beyond noise and threshold (tests must still be green)"
+    print(f"verdict: {verdict} ({why})")
+    return 0 if verdict == "KEEP" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

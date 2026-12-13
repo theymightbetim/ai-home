@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'U'
+usage: detect [REPO_DIR]
+
+Prints the starting state of REPO_DIR (default: current directory) for setup-repo-workflow:
+remote hosts, AGENTS.md/CLAUDE.md presence (and whether CLAUDE.md is a symlink or one-line
+pointer to AGENTS.md), any existing "## Agent skills" block, ADR dirs, docs/agents contents,
+.scratch presence and monorepo signals.
+U
+}
+
+case "${1:-}" in -h|--help) usage; exit 0 ;; esac
+[ $# -le 1 ] || { usage >&2; exit 2; }
+dir=${1:-.}
+[ -d "$dir" ] || { echo "error: not a directory: $dir" >&2; exit 2; }
+cd "$dir"
+
+echo "== remotes"
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  out=$(git remote -v | awk '$3=="(fetch)"{u=$2; sub(/^[a-z+]+:\/\//,"",u); sub(/^[^@]*@/,"",u); sub(/[:\/].*/,"",u); print $1"\t"u"\t"$2}')
+  echo "${out:-none}"
+else
+  echo "not a git repo"
+fi
+
+echo "== tracker keys (branches and last 200 commit subjects)"
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  keys=$( { git for-each-ref --format='%(refname:short)' refs/heads refs/remotes 2>/dev/null; git log -200 --format=%s 2>/dev/null || true; } \
+    | grep -oiE '\b[a-z][a-z0-9]{1,9}-[0-9]+\b' | tr '[:lower:]' '[:upper:]' | sed 's/-[0-9]*$//' | sort | uniq -c | sort -rn | head -5 || true)
+  echo "${keys:-none (no ABC-123 style keys)}"
+else
+  echo "not a git repo"
+fi
+
+echo "== agent files"
+for f in AGENTS.md CLAUDE.md; do
+  if [ -L "$f" ]; then echo "$f: symlink -> $(readlink "$f")"
+  elif [ -f "$f" ]; then echo "$f: file ($(wc -l < "$f" | tr -d ' ') lines)"
+  else echo "$f: missing"; fi
+done
+if [ -f CLAUDE.md ] && [ ! -L CLAUDE.md ]; then
+  if [ "$(grep -cv '^[[:space:]]*$' CLAUDE.md || true)" -le 1 ] && grep -q 'AGENTS\.md' CLAUDE.md; then
+    echo "CLAUDE.md: one-line pointer to AGENTS.md"
+  fi
+fi
+for f in AGENTS.md CLAUDE.md; do
+  [ -f "$f" ] && grep -n '^## Agent skills' "$f" | sed "s|^|$f:|" || true
+done
+
+echo "== ADR dirs"
+found=0
+for d in docs/adr src/*/docs/adr; do [ -d "$d" ] && { echo "$d"; found=1; }; done
+[ $found = 1 ] || echo none
+
+echo "== docs/agents"
+if [ -d docs/agents ]; then ls -1 docs/agents; else echo missing; fi
+
+echo "== .scratch"
+[ -d .scratch ] && echo present || echo missing
+
+echo "== monorepo signals"
+found=0
+[ -f pnpm-workspace.yaml ] && { echo pnpm-workspace.yaml; found=1; }
+[ -f package.json ] && grep -q '"workspaces"' package.json && { echo 'package.json workspaces'; found=1; }
+for p in packages/*/src; do [ -d "$p" ] && { echo "$p"; found=1; }; done
+[ $found = 1 ] || echo "none (single-context)"

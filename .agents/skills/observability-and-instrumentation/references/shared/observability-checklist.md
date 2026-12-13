@@ -1,8 +1,8 @@
 # Observability Checklist
 
-Quick reference for instrumenting production code. Use alongside the `observability-and-instrumentation` skill.
+Quick reference for instrumenting production code, and the single verification checklist for the `observability-and-instrumentation` skill. Snippets live in `../examples.md`, entry-point attribution in `../entry-points.md`, runbook template in `../runbooks.md`.
 
-## Table of Contents
+## Contents
 
 - [On-Call Questions (Start Here)](#on-call-questions-start-here)
 - [Structured Logging](#structured-logging)
@@ -17,6 +17,7 @@ Quick reference for instrumenting production code. Use alongside the `observabil
 
 Telemetry without a question is noise. Before instrumenting anything:
 
+- [ ] Any change adding retries, queues, external calls or new endpoints ships with new telemetry, not none
 - [ ] 2–4 questions an on-call engineer will ask about this feature are written down
 - [ ] Every signal below maps to one of those questions
 - [ ] Each question is matched to the right signal type: metrics say **that** something is wrong, traces say **where**, logs say **why**
@@ -26,9 +27,9 @@ Telemetry without a question is noise. Before instrumenting anything:
 - [ ] Logs are structured (JSON) with stable event names — not free-form strings
 - [ ] Every log line carries a correlation/request ID, generated or accepted at the system boundary
 - [ ] Correlation ID is propagated on every outbound call and async boundary (HTTP headers, queue metadata)
-- [ ] Any log stream written by more than one entry point (scheduler, replay endpoint, manual run) carries an entry-point field, set where the run starts and propagated alongside the correlation ID
+- [ ] Any log stream written by more than one entry point (scheduler, webhook, replay endpoint, manual run) carries an entry-point field, set where the run starts and propagated alongside the correlation ID — never inferred downstream
 - [ ] Log levels are consistent: `error` = invariant broken, someone may act; `warn` = degraded but handled; `info` = significant business event; `debug` = off in production
-- [ ] No secrets, tokens, passwords, or unredacted PII in any log line (hard rule from `security-and-hardening`)
+- [ ] No secrets, tokens, passwords, or unredacted PII in any log line (hard rule from the security-and-hardening skill)
 - [ ] Fields are allowlisted — no whole request/response bodies, no auth headers
 - [ ] External service calls logged with metadata only: endpoint, status, latency, attempt count, sanitized identifiers
 - [ ] Actual log output spot-checked: structured fields, not `[object Object]`
@@ -77,7 +78,7 @@ Instrumentation is code; it can be wrong:
 - [ ] Forced an error in staging → found it in the logs by correlation ID
 - [ ] Sent test traffic → metric series appear with expected labels and sane values
 - [ ] Followed one request end-to-end in the tracing UI → no broken spans
-- [ ] An induced failure was diagnosed from telemetry alone, without reading the source
+- [ ] An induced failure was diagnosed from telemetry alone, without reading the source — "it works on my machine" is not evidence
 
 ## Pre-Launch Gate
 

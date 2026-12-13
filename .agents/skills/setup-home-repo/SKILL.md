@@ -1,6 +1,6 @@
 ---
 name: setup-home-repo
-description: "Use to set up or refresh a Home Repo: inventory local repos, skills, agent docs, memory and MCP servers, agree a plan, then write AGENTS.md pointers, move shared material in, seed memory and install the chosen MCP servers."
+description: "Sets up or refreshes a Home Repo: inventories local repos, skills, agent docs, memory and MCP servers, agrees a plan, then writes AGENTS.md pointers, moves shared material in, seeds memory and installs the chosen MCP servers. Use when creating the Home Repo layout or re-syncing it."
 ---
 
 # Set up a Home Repo
@@ -18,7 +18,7 @@ Run it inside the Home Repo itself — the repo this skill lives in. The Home Re
 
 ## Step 1: Inventory the repos
 
-Find every git repo beside the Home Repo: under its parent folder, plus any other folder the user names. Skip the Home Repo itself and dependency folders (`node_modules`, `vendor`, `.venv`, `target`, build output). For each, record its path, remote, visibility (public or private) and last commit date.
+Run `scripts/inventory-repos [DIR ...]` (default: the Home Repo's parent folder; add any other folder the user names). It prints TSV of each repo's path, remote and last commit date, skipping the Home Repo and dependency folders. Add each remote's visibility (public or private) with the matching forge CLI (`gh repo view` / `glab repo view`).
 
 In the first round, ask:
 
@@ -31,7 +31,7 @@ Done when every repo found is marked in or out, and the other questions are answ
 
 ## Step 2: Inventory the shared material
 
-Across the chosen repos, the Home Repo's own `.agents/skills/`, and the user-level skill folders (such as `~/.claude/skills`, `~/.agents/skills`), list every skill (a folder with a `SKILL.md`), every `AGENTS.md` and `CLAUDE.md`, and every doc written for agents: coding standards, glossaries, ADRs.
+Run `scripts/find-skills <chosen repo> ...`: it lists every skill in the chosen repos, `~/.claude/skills`, `~/.agents/skills` and the Home Repo's `.agents/skills/`, with a content hash, and flags same-named skills and whether their contents differ. Add any other user-level skill folder the harness uses as an argument. Then list every `AGENTS.md` and `CLAUDE.md` and every doc written for agents: coding standards, glossaries, ADRs.
 
 Sort each item into exactly one bucket:
 
@@ -113,29 +113,7 @@ Show a table of every item, where it is now, and its destination:
 - installed: stays installed
 - memory: `memory/`, `memory/local/`, left where it is, or dropped
 
-Under it, show the Home Repo's `AGENTS.md`: a short intro, then an "Other Repos" section with one pointer per repo:
-
-```md
-<name> (<what it is>): <local path>. Clone from <remote> if missing.
-```
-
-Add a hint where a repo needs one, such as its default branch. Past about 20 repos, group the pointers into one file per area under `repos/` and point at those files instead.
-
-The `AGENTS.md` also says how to work in a child repo:
-
-```md
-## Working in another repo
-
-Before running a skill against a repo, work from that repo's directory and read its `AGENTS.md`. Its issue tracker and domain docs live in its own `docs/agents/`; if they are missing, run `setup-repo-workflow` there first.
-```
-
-The `AGENTS.md` also carries a "Memory" section:
-
-```md
-## Memory
-
-Read `memory/MEMORY.md` at the start of every session, and `memory/local/MEMORY.md` if it exists. Open a memory file when its index line is relevant to the task. Use the `remember` skill to add, update or remove memory.
-```
+Under it, show the Home Repo's `AGENTS.md`: a short intro, an "Other Repos" section with one pointer per repo, a "Working in another repo" section and a "Memory" section. Open [references/agents-md.md](references/agents-md.md) when drafting it: it holds the templates for all three.
 
 Under that, show the MCP servers to install: for each, its scope, the config file it will be written to, how it authenticates, and which steps the user must do themselves.
 
@@ -147,15 +125,8 @@ Settle open items in further rounds. Done when the user approves the table, the 
 2. Copy each shared item in, keeping skill folders whole.
 3. In each child repo, on a new local branch, remove the copies that moved. Repo-specific material stays.
 4. Seed memory following the `remember` skill's format: one file per memory, plus its line in the `MEMORY.md` index of the same folder. Check that `memory/local/` is gitignored before writing to it. Leave the harnesses' own memory stores as they are.
-5. Install each approved MCP server, one at a time:
-   - Use the harness's own mechanism: its CLI command where it has one, otherwise its config file.
-   - Keep credentials out of tracked files. Prefer OAuth. For a token, use the credential source chosen in Step 4:
-     - Secrets manager: the config holds a reference to the secret, never its value, and the secret is resolved when the server starts. Use the manager's own way of doing that (for example launching the server through its run command, or a secret reference in an environment variable). The user stores the token in the manager themselves; never ask them to paste it into the session.
-     - Environment variable: reference it by name and tell the user where to set it.
-     - If the harness or the server cannot resolve a reference at start-up, fall back to an environment variable the user fills from their manager, and say so.
-     - If a server's config cannot avoid an inline secret, configure it at user level instead and say why.
-   - Steps only the user can do (signing in through a browser, creating a token, approving an app in an admin console): walk them through one step at a time. Give the exact URL or command, say what to choose, wait for them to confirm, then carry on.
-   - Verify it: the server connects and lists its tools. If the harness only loads new servers in a new session, say so and tell the user how to check.
-6. Commit in the Home Repo. Pushing is the user's call.
+5. Run `.agents/skills/remember/scripts/check-index memory` and fix anything it reports.
+6. Install each approved MCP server, one at a time. Open [references/mcp-install.md](references/mcp-install.md) first: it holds the install mechanism, credential handling rules, user-only steps and how to verify.
+7. Commit in the Home Repo. Pushing is the user's call.
 
 Done when every row of the table is applied. Report each row's outcome, the branches created in each repo, each MCP server's state (verified, waiting on the user, or skipped), and anything skipped, with the reason.

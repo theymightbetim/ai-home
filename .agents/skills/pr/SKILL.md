@@ -1,6 +1,6 @@
 ---
 name: pr
-description: "Use when writing a pull request or merge request (PR/MR) body."
+description: "Writes pull request or merge request (PR/MR) bodies with a visual summary, before/after evidence, a test plan and merge danger. Use when opening or describing a PR/MR."
 metadata:
   credits:
     skill: show-me
@@ -46,132 +46,19 @@ Skip all preambles and keep prose brief. Use the user's domain language from `GL
 
 ### Closing references
 
-Link the spec, and close each ticket the change resolves in the forge's closing syntax (`Closes #12`; a tracker outside the forge uses its own key, e.g. `Fixes ABC-123`). Write the Summary and Evidence against that spec: show the behaviour it asked for.
+Link the spec, and close each ticket the change resolves the way the repo's tracker doc (`docs/agents/issue-tracker.md`) says: the forge's closing syntax (`Closes #12`), or the tracker's key (`Fixes ABC-123`) when an integration closes it on merge. Where nothing closes it automatically, reference the key and tell the user the ticket needs a manual transition. Write the Summary and Evidence against that spec: show the behaviour it asked for.
 
 ### Summary
 
-Pick the smallest view that makes the key point clear.
+Pick the smallest view that makes the key point clear: pseudocode, call tree, component tree, file tree, Mermaid diagram, `diff` sketch, or the whole block. Open [references/summary-visuals.md](references/summary-visuals.md) for an example of each and when to use it.
 
-- Show logic or an algorithm as pseudocode:
-
-```text
-on(save)
-  if content is unchanged
-    return cached result
-  write new content
-  return fresh result
-```
-
-- Show runtime control flow as a call tree:
-
-```text
-submitForm
-  createSession
-    persistPrompt
-    launchAgent
-  navigateToSession
-```
-
-- Show UI structure as a component tree, including state and module boundaries that matter:
-
-```text
-<SessionPage> (apps/example/src/routes/session.tsx)
-  useSessionEvents()
-  <SessionToolbar>
-    <RunSkillButton> (packages/ui)
-```
-
-- Show file responsibility or a broad refactor as a shallow file tree:
-
-```text
-src/
-├── commands/       # parses user actions
-├── sessions/       # owns session state
-└── transport/      # sends API requests
-```
-
-- Show component interaction, control flow, or data flow with Mermaid:
-
-```mermaid
-sequenceDiagram
-    participant User
-    participant UI
-    participant Daemon
-    User->>UI: choose command
-    UI->>Daemon: send expanded prompt
-    Daemon-->>UI: stream result
-```
-
-- Use `diff` when the point is what changes and the surrounding shape already exists. Match the diff shape to the topic.
-
-For a component change:
-
-```diff
- <SessionPage>
-   useSessionEvents()
-   <SessionToolbar>
-+    <RunSkillButton />
-   <SessionTimeline>
-+    <SkillResultCard />
-```
-
-For a file-layout change:
-
-```diff
- src/
- ├── commands/
-+│   └── show-me.ts       # expands the slash command
- ├── sessions/
--└── transport.ts
-+└── transport/
-+    ├── client.ts
-+    └── stream.ts
-```
-
-For a call-tree or call-stack change:
-
-```diff
- submitForm
-   createSession
-     persistPrompt
-+    expandSkillMention
-     launchAgent
--  navigateToSession
-+  navigateToSession
-+    subscribeToEvents
-```
-
-For a state or control-flow change:
-
-```diff
- on(save)
--  write content
-+  if content is unchanged
-+    return cached result
-+  write new content
-+  invalidate cache
-```
-
-- Show the whole block when most of it is new, when omitted context would hide ownership or order, or when the user needs a copyable target shape:
-
-```ts
-function expandSkill(command: string): string {
-  const skillName = command.slice(1);
-  return `use the ${skillName} skill`;
-}
-```
-
-#### Guidance
-
-Place each visual next to the short text it supports. Keep only the calls, files, props, states, and boundaries a reviewer needs to understand the change.
-
-You may use one of these, you may use several, it is unlikely you will use all of them. Use your judgement and don't overwhelm the user.
+Place each visual next to the short text it supports. Keep only the calls, files, props, states, and boundaries a reviewer needs to understand the change. Use one or several, rarely all; don't overwhelm the reader.
 
 ### Evidence
 
 Every PR/MR includes proof that the change works. Never open one without it. Show a before and after.
 
-**UI changes always include screenshots or a video of the happy path:** the main flow the change is for, walked end to end in a running app, with each step visible. A video fits a flow with several steps; screenshots fit a single screen or state. Capture them yourself (a browser tool, a preview deployment, or the local dev server) and attach them to the body. On GitLab, upload each file with `glab api projects/<id>/uploads -F file=@<path>` and paste the returned `markdown`. Show the before state too when the change alters something already visible.
+**UI changes always include screenshots or a video of the happy path:** the main flow the change is for, walked end to end in a running app, with each step visible. A video fits a flow with several steps; screenshots fit a single screen or state. Capture them yourself (a browser tool, a preview deployment, or the local dev server) and attach them to the body. On GitLab, run `scripts/gitlab-upload <project-id-or-path> <file>...` and paste the `markdown` it prints. Show the before state too when the change alters something already visible.
 
 Execution-based evidence is the floor for every change, UI or not: name the exact test that fails before the change and passes after, with its output, or the command and output that show the new behaviour.
 

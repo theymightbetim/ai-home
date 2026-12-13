@@ -1,6 +1,6 @@
 ---
 name: remember
-description: "Use when the user says to remember or forget something, or when a session produces a durable learning: a correction, a preference, a decision or a cross-repo gotcha. Adds, updates or removes memory files in this Home Repo."
+description: "Adds, updates or removes memory files in this Home Repo. Use when the user says to remember or forget something, or when a session produces a durable learning: a correction, a preference, a decision or a cross-repo gotcha."
 ---
 
 # Remember
@@ -56,10 +56,11 @@ Use `memory/` only when the memory is true for everyone using this Home Repo and
    - [<Short title>](<file>.md): <one line saying when to read it>
    ```
 
-4. Tell the user what was stored and in which folder. Tracked memory is committed with the work it relates to, or on its own; pushing is the user's call.
+4. Run `.agents/skills/remember/scripts/check-index` (it checks `memory/` and `memory/local/`) and fix every error it reports.
+5. Tell the user what was stored and in which folder. Tracked memory is committed with the work it relates to, or on its own; pushing is the user's call.
 
 ## Changing and forgetting
 
 - A memory that turns out wrong or superseded is fixed or deleted on the spot, along with its index line. Do not leave a stale memory beside its correction.
-- "Forget X" deletes the file and its index line. If the memory was tracked, say that it remains in git history.
-- Keep each index short enough to read in full every session. When one grows past about 50 lines, merge related memories and delete stale ones.
+- "Forget X" deletes the file and its index line. If the memory was tracked, say that it remains in git history. Run `scripts/check-index` afterwards.
+- Keep each index short enough to read in full every session. When one grows past about 50 lines (`check-index` warns), merge related memories and delete stale ones.
